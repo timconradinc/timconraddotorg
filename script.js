@@ -1,35 +1,105 @@
-// Draws a random abstract background on every page load.
-// Hues in the purple/violet/magenta range (roughly 240°–340°) are excluded.
+// Draws a random abstract background on every page load, using the brand
+// palette on the dark-mode page surface.
+//
+// Shapes are drawn fully opaque so colours never blend: a see-through
+// Raspberry over Cerulean would mix into a muted purple.
 
 (function () {
   const canvas = document.getElementById("bg");
   const ctx = canvas.getContext("2d");
 
+  const SURFACE = "#04232E"; // dark-mode page background
+
+  // Brand colours, weighted so Sea Green, Marigold and Coral lead,
+  // with Cerulean fourth and Raspberry fifth.
+  const PALETTE = [
+    { hex: "#06D6A0", weight: 5 }, // Sea Green
+    { hex: "#FFC145", weight: 4 }, // Marigold
+    { hex: "#F78C6B", weight: 4 }, // Coral
+    { hex: "#118AB2", weight: 3 }, // Cerulean
+    { hex: "#EF476F", weight: 1 }, // Raspberry
+  ];
+  const TOTAL_WEIGHT = PALETTE.reduce((sum, c) => sum + c.weight, 0);
+
   const rand = (min, max) => Math.random() * (max - min) + min;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-  // Allowed hue band: 340° -> 240° going the long way round (reds, oranges,
-  // yellows, greens, teals, blues). Offsets 0..260 are added to 340.
-  // Palettes span at most 120°, so red and blue never share one palette
-  // (mixing them is what would produce purple).
-  const START = 340;
-  const BAND = 260;
-
-  // Build a palette of related hues around a random base hue, clamped
-  // so no member wanders into the purple range.
-  function makePalette(n) {
-    const base = rand(0, BAND); // offset within allowed band
-    const spread = rand(30, 120);
-    const palette = [];
-    for (let i = 0; i < n; i++) {
-      let offset = base + rand(-spread / 2, spread / 2);
-      offset = Math.min(BAND, Math.max(0, offset));
-      palette.push((START + offset) % 360);
+  function brandColor() {
+    let r = Math.random() * TOTAL_WEIGHT;
+    for (const c of PALETTE) {
+      if ((r -= c.weight) < 0) return c.hex;
     }
-    return palette;
+    return PALETTE[0].hex;
   }
 
-  const color = (h, s, l, a = 1) => `hsla(${h}, ${s}%, ${l}%, ${a})`;
+  const shapes = {
+    circle(size) {
+      const r = rand(size * 0.03, size * 0.18);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    ring(size) {
+      const r = rand(size * 0.04, size * 0.16);
+      ctx.lineWidth = rand(4, 18);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    },
+    halfCircle(size) {
+      const r = rand(size * 0.04, size * 0.16);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+    },
+    rect(size) {
+      const w = rand(size * 0.05, size * 0.3);
+      const h = rand(size * 0.02, size * 0.12);
+      const radius = Math.min(w, h) * rand(0, 0.5);
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, radius);
+      ctx.fill();
+    },
+    triangle(size) {
+      const s = rand(size * 0.04, size * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.87, s / 2);
+      ctx.lineTo(-s * 0.87, s / 2);
+      ctx.closePath();
+      ctx.fill();
+    },
+    wave(size) {
+      const len = rand(size * 0.15, size * 0.5);
+      const amp = rand(10, 40);
+      const waves = Math.floor(rand(2, 6));
+      ctx.lineWidth = rand(3, 10);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const t = i / 60;
+        const x = -len / 2 + t * len;
+        const y = Math.sin(t * waves * Math.PI * 2) * amp;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    },
+    dots(size) {
+      const cols = Math.floor(rand(3, 7));
+      const rows = Math.floor(rand(3, 7));
+      const gap = rand(14, 28);
+      const r = gap * rand(0.12, 0.25);
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          ctx.beginPath();
+          ctx.arc((i - cols / 2) * gap, (j - rows / 2) * gap, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    },
+  };
+  const SHAPE_NAMES = Object.keys(shapes);
 
   function draw() {
     const dpr = window.devicePixelRatio || 1;
@@ -39,86 +109,21 @@
     canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const palette = makePalette(5);
-
-    // Background gradient
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, color(palette[0], rand(40, 70), rand(15, 30)));
-    g.addColorStop(1, color(palette[1], rand(40, 70), rand(20, 40)));
-    ctx.fillStyle = g;
+    ctx.fillStyle = SURFACE;
     ctx.fillRect(0, 0, w, h);
 
     const size = Math.max(w, h);
-    const count = Math.floor(rand(12, 28));
+    const count = Math.floor(rand(14, 26));
 
     for (let i = 0; i < count; i++) {
-      const hue = pick(palette);
-      const fill = color(hue, rand(50, 90), rand(40, 70), rand(0.15, 0.6));
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = fill;
-
-      const shape = pick(["circle", "blob", "rect", "line", "triangle"]);
-      const x = rand(0, w);
-      const y = rand(0, h);
+      const c = brandColor();
+      ctx.fillStyle = c;
+      ctx.strokeStyle = c;
 
       ctx.save();
-      ctx.translate(x, y);
+      ctx.translate(rand(0, w), rand(0, h));
       ctx.rotate(rand(0, Math.PI * 2));
-
-      switch (shape) {
-        case "circle": {
-          const r = rand(size * 0.05, size * 0.35);
-          const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-          rg.addColorStop(0, fill);
-          rg.addColorStop(1, color(hue, 70, 50, 0));
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          break;
-        }
-        case "blob": {
-          const r = rand(size * 0.05, size * 0.2);
-          const pts = Math.floor(rand(5, 9));
-          ctx.beginPath();
-          for (let p = 0; p <= pts; p++) {
-            const a = (p / pts) * Math.PI * 2;
-            const rr = r * rand(0.6, 1.3);
-            const px = Math.cos(a) * rr;
-            const py = Math.sin(a) * rr;
-            if (p === 0) ctx.moveTo(px, py);
-            else ctx.quadraticCurveTo(px * 1.2, py * 1.2, px, py);
-          }
-          ctx.closePath();
-          ctx.fill();
-          break;
-        }
-        case "rect": {
-          const rw = rand(size * 0.05, size * 0.4);
-          const rh = rand(size * 0.02, size * 0.2);
-          ctx.fillRect(-rw / 2, -rh / 2, rw, rh);
-          break;
-        }
-        case "line": {
-          ctx.lineWidth = rand(1, 12);
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(-size, 0);
-          ctx.bezierCurveTo(-size / 3, rand(-200, 200), size / 3, rand(-200, 200), size, 0);
-          ctx.stroke();
-          break;
-        }
-        case "triangle": {
-          const s = rand(size * 0.05, size * 0.25);
-          ctx.beginPath();
-          ctx.moveTo(0, -s);
-          ctx.lineTo(s * 0.87, s / 2);
-          ctx.lineTo(-s * 0.87, s / 2);
-          ctx.closePath();
-          ctx.fill();
-          break;
-        }
-      }
+      shapes[pick(SHAPE_NAMES)](size);
       ctx.restore();
     }
 
@@ -126,7 +131,7 @@
     const grain = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const d = grain.data;
     for (let i = 0; i < d.length; i += 4) {
-      const n = (Math.random() - 0.5) * 18;
+      const n = (Math.random() - 0.5) * 14;
       d[i] += n;
       d[i + 1] += n;
       d[i + 2] += n;
