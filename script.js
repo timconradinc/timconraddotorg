@@ -1,6 +1,6 @@
 // Draws a random swirly background: layered ribbons in blues, aquas and
 // off-white on near-black, with thin mustard and magenta accents. They flow across the screen, twist around a few points, and wave
-// slowly like a flag. A new composition is generated on every load and click.
+// slowly like a flag. A new composition is generated on every load.
 //
 // Ribbon edges are blurred so each one fades softly into the layers behind
 // it. Because of that blur the canvas can be drawn at reduced resolution,
@@ -9,6 +9,9 @@
 (function () {
   const canvas = document.getElementById("bg");
   const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const supportsBlur = "filter" in ctx;
+  if (!supportsBlur) canvas.classList.add("soften");
   const grain = document.querySelector(".grain");
 
   const SURFACE = "#0B0C07"; // Black, the page background
@@ -167,13 +170,6 @@
     ctx.fillStyle = SURFACE;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft edges: each ribbon is drawn far off-canvas and only its blurred
-    // shadow, offset back into view, lands on the page. This works in every
-    // browser, unlike ctx.filter. Shadow offset and blur are in canvas
-    // pixels, so they are scaled by RENDER_SCALE.
-    const away = w + size;
-    ctx.shadowOffsetX = away * RENDER_SCALE;
-
     const top = new Array(STEPS + 1);
     const bottom = new Array(STEPS + 1);
 
@@ -193,19 +189,17 @@
       }
 
       ctx.fillStyle = rb.color;
-      ctx.shadowColor = rb.color;
-      ctx.shadowBlur = rb.blur * RENDER_SCALE;
+      // Draw the ribbons directly. Older browsers blur the whole canvas in CSS.
+      if (supportsBlur) ctx.filter = `blur(${rb.blur * RENDER_SCALE / 2}px)`;
       ctx.beginPath();
-      ctx.moveTo(top[0][0] - away, top[0][1]);
-      for (let i = 1; i <= STEPS; i++) ctx.lineTo(top[i][0] - away, top[i][1]);
-      for (let i = STEPS; i >= 0; i--) ctx.lineTo(bottom[i][0] - away, bottom[i][1]);
+      ctx.moveTo(top[0][0], top[0][1]);
+      for (let i = 1; i <= STEPS; i++) ctx.lineTo(top[i][0], top[i][1]);
+      for (let i = STEPS; i >= 0; i--) ctx.lineTo(bottom[i][0], bottom[i][1]);
       ctx.closePath();
       ctx.fill();
     }
 
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
+    if (supportsBlur) ctx.filter = "none";
   }
 
   // Film grain: a small noise tile, made once and repeated over the page
@@ -232,22 +226,17 @@
     if (!reduceMotion.matches) requestAnimationFrame(frame);
   }
 
-  makeGrain();
   resize();
-  requestAnimationFrame(frame);
+  frame(start);
 
-  // Regenerate on resize (debounced) and on click for a fresh composition.
+  // Regenerate after the window finishes resizing.
   let t;
   window.addEventListener("resize", () => {
     clearTimeout(t);
     t = setTimeout(() => {
       resize();
-      if (reduceMotion.matches) render(0);
+      render((performance.now() - start) / 1000);
     }, 200);
-  });
-  window.addEventListener("click", () => {
-    scene = makeScene();
-    if (reduceMotion.matches) render(0);
   });
   reduceMotion.addEventListener("change", () => {
     if (!reduceMotion.matches) {
@@ -255,4 +244,11 @@
       requestAnimationFrame(frame);
     }
   });
+  canvas.addEventListener("contextrestored", () => {
+    resize();
+    render((performance.now() - start) / 1000);
+  });
+
+  // Optional texture should never block the first frame.
+  makeGrain();
 })();
