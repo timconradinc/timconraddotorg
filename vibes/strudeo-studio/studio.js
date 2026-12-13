@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id),icon=name=>'<i data-lucide="'+name+'"></i>',icons=()=>lucide.createIcons(),range=n=>Array.from({length:n},(_,i)=>i),options=a=>a.map(n=>'<option>'+n+'</option>').join(''),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#0dd5a1','#ffc145','#ff9274','#80c5fa','#d6afff','#9cd978','#ffb1d7','#e4cc71'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
+const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#3df4ed','#ff65b0','#ffb35f','#af92ff','#ff87dd','#78b3ff','#ffe679','#93ffbf'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
 const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>Arrangement.single({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track)},'Intro',[empty(4)])
 let s=fresh(),bar=0,sel=0,undo=[],redo=[],volume=.72,ctx,playing=false,rec=false,replace=false,step=0,next=0,timer,epoch=0,toastTimer
 try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
-try{if(localStorage.studioDark==='yes')document.body.classList.add('dark')}catch{}
+try{if(localStorage.studioDark!=='no')document.body.classList.add('dark')}catch{}
 function theme(){localStorage.studioDark=document.body.classList.toggle('dark')?'yes':'no'}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
 function save(){try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML=icon('cloud-check')+'Saved locally'}catch{$('saved').textContent='Save failed'}icons()}
@@ -15,7 +15,21 @@ $('genre').onchange=()=>resetType($('genre').value,playing&&!rec)
 $('section').onchange=()=>change(()=>part().role=$('section').value)
 $('voice').onchange=()=>{sel=$('voice').selectedIndex;instrument()}
 function tempo(n){change(()=>s.bpm=Math.min(220,Math.max(45,Math.round(+$('bpm').value+n)||120)))}
+let live=false
+function liveMode(){
+ live=!live
+ $('toast').hidden=true
+ $('studio').classList.toggle('live',live)
+ $('live').setAttribute('aria-pressed',String(live))
+ $('live').textContent=live?'Studio':'Live'
+ $('live').title=live?'Return to the editor':'Show the performance view'
+ if(!$('arrangeTools').hidden)toggleArrangement()
+ window.scrollTo(0,0)
+}
 function draw(){
+ $('studio').setAttribute('data-genre',s.genre)
+ $('liveName').textContent=s.name
+ $('liveGenre').textContent=s.genre
  Sounds.warm(s)
  bar=Math.min(bar,part().bars.length-1);sel=Math.min(sel,s.tracks.length-1)
  $('song').textContent=s.id+' - '+s.name;$('genre').value=s.genre;$('bpm').value=s.bpm;$('section').value=part().role;drawOrder()
@@ -40,7 +54,7 @@ function clearBar(){change(()=>part().bars[bar]=empty(s.tracks.length))}
 function go(n){if(rec)return;playIndex=s.cursor;bar=(bar+n+part().bars.length)%part().bars.length;step=bar*16;draw()}
 function wave(id,c,k){
  const canvas=$(id),g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;g.clearRect(0,0,w,h);g.fillStyle=c
- for(let x=0;x<w;x+=id==='scope'?6:4){let z=x/w,v=id==='scope'?(.15+.8*Math.sin(12*z)**4)*(.3+.7*Math.sin(x*8)**2):Math.exp(-z*2.7)*(.3+.7*Math.abs(Math.sin(x*k+.3)*Math.cos(z*14)))*Math.min(1,z*20);g.fillRect(x,h*(1-v)/2,2,Math.max(2,h*v))}
+ for(let x=0;x<w;x+=4){let z=x/w,v=Math.exp(-z*2.7)*(.3+.7*Math.abs(Math.sin(x*k+.3)*Math.cos(z*14)))*Math.min(1,z*20);g.fillRect(x,h*(1-v)/2,2,Math.max(2,h*v))}
 }
 function instrument(){
  $('instrumentSample').textContent=Sounds.names[Sounds.id(s.tracks[sel],s.genre)]
@@ -53,7 +67,32 @@ function instrument(){
  el.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();change(()=>set(k[j]+(['ArrowUp','ArrowRight'].includes(e.key)?5:-5)))}}
  })
 }
-function audio(){if(!ctx)ctx=new AudioContext();if(ctx.state==='suspended')ctx.resume();return ctx}
+function meter(context){
+ const analyser=context.createAnalyser()
+ analyser.fftSize=1024
+ analyser.smoothingTimeConstant=.65
+ Sounds.output(context).connect(analyser)
+ const canvas=$('scope'),g=canvas.getContext('2d'),bins=new Uint8Array(analyser.frequencyBinCount)
+ const gradient=g.createLinearGradient(0,0,0,84)
+ gradient.addColorStop(0,'#ff4d47')
+ gradient.addColorStop(.48,'#ffc955')
+ gradient.addColorStop(1,'#3bfff4')
+ function paint(){
+   if(context.state==='running'&&canvas.offsetWidth){
+     analyser.getByteFrequencyData(bins)
+     g.clearRect(0,0,420,84)
+     g.fillStyle=gradient
+     for(let x=0;x<42;x++){
+       const n=Math.floor(1.15**x)
+       const h=Math.max(1,Math.round(bins[n]/20))
+       for(let y=0;y<h;y++)g.fillRect(x*10,78-y*6,7,4)
+     }
+   }
+   requestAnimationFrame(paint)
+ }
+ paint()
+}
+function audio(){if(!ctx){ctx=new AudioContext();meter(ctx)}if(ctx.state==='suspended')ctx.resume();return ctx}
 const voices=new Set()
 function silencePlayback(){
   if(!ctx)return
@@ -88,6 +127,11 @@ function mark(n,index,repeat){
  last=n;document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));let j=n%16
  if(n>=0){
  if(bar!==Math.floor(n/16)){bar=Math.floor(n/16);draw()}
+ const solo=s.tracks.some(tr=>tr.solo)
+ part().bars[bar].forEach((row,i)=>{
+   const tr=s.tracks[i]
+   if(row[j]&&!tr.m&&(!solo||tr.solo))flashPad(slotOf(tr))
+ })
  document.querySelectorAll('[data-step="'+j+'"]').forEach(e=>e.classList.add('now'))
  $('pos').textContent=[bar+1,Math.floor(j/4)+1,j%4+1].map(n=>String(n).padStart(2,'0')).join('.')
  }
@@ -152,14 +196,17 @@ function appendTrack(tr){
  for(const p of Object.values(s.patterns))for(const b of p.bars)b.push(Array(16).fill(0))
  return i
 }
-function pad(slot){
- let {i,tr,key}=padBank()[slot]
+function flashPad(slot){
  const el=$('pads').children?.[slot]
  if(el){
    el.classList.add('hit')
    clearTimeout(el.release)
    el.release=setTimeout(()=>el.classList.remove('hit'),135)
  }
+}
+function pad(slot){
+ let {i,tr,key}=padBank()[slot]
+ flashPad(slot)
  hit(i,undefined,1,key,tr)
  if(!rec||last<0)return
  if(i<0){
@@ -373,6 +420,7 @@ function selectPart(i){
   $('pos').textContent=String(bar+1).padStart(2,'0')+'.01.01'
   $('state').textContent='Editing '+part().role
   draw();save()
+  if(live)liveMode()
   const editor=$('editor')
   if(editor.getBoundingClientRect){
     const panel=document.querySelector('.performance')
@@ -505,4 +553,4 @@ function useForm(playable){
   toast('New song · '+song.name+' · '+type)
 }
 
-draw();save();wave('scope','#22daaf',1)
+draw();save()
