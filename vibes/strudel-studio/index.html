@@ -201,7 +201,7 @@ dialog select,dialog input{font-size:16px}
 .trackname .voice{min-width:0;white-space:normal;line-height:1.05}
 .trackname .ms{flex-shrink:0}
 }
-</style><link rel="stylesheet" href="coast.css?v=24f7ec2b8422"></head>
+</style><link rel="stylesheet" href="coast.css?v=115dfdd5fdde"></head>
 <body><main id="studio" class="wrap"><div class="performance" id="transportPanel"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>
@@ -212,7 +212,12 @@ dialog select,dialog input{font-size:16px}
 <path d="M59 21C88 -6 8 14 18 31C23 39 71 42 55 53C30 72 -20 61 16 50M90 9Q46 68 76 53L97 37Q80 68 99 54L114 38Q92 71 125 49M69 31L110 26M143 39C134 29 110 61 129 56Q145 49 166 11Q118 83 164 41Q145 71 182 44M170 30l2 -3M194 37C181 31 164 63 182 56C202 47 198 30 187 41Q192 52 215 40M40 77Q111 61 200 67"/>
 </svg></div>
 <div class="on-air"><b id="liveName"></b><span id="liveGenre"></span></div><div class="utilities row"><nav aria-label="Workspace"><button id="studioTab" class="active" aria-pressed="true" onclick="switchView('studio')"><i data-lucide="panels-top-left"></i>Studio</button><button id="arrangementTab" aria-pressed="false" onclick="switchView('arrangement')"><i data-lucide="list-start"></i>Arrangement</button><button id="codeTab" aria-pressed="false" onclick="switchView('code')"><i data-lucide="code-xml"></i>Code</button></nav>
-<div class="tools"><span class="saved row" id="saved"></span><button class="solid" id="mobileFiles" onclick="files()">Files</button><button class="solid" id="codeExport" onclick="exportCode()"><i data-lucide="download"></i>Export</button></div></div></div></header>
+</div>
+<div class="banner-actions">
+<span class="saved row" id="saved"></span>
+<button id="mobileFiles" aria-label="Files" title="Files" onclick="files()"><i data-lucide="folder-open"></i></button>
+<button id="codeExport" aria-label="Export" title="Export Strudel code" onclick="exportCode()"><i data-lucide="download"></i></button>
+</div></div></header>
 <section class="arrangement" id="nowPlaying" aria-label="Current section">
 <div class="arrange-top row">
 <button id="location" aria-describedby="where measure" aria-label="Edit current section" onclick="selectPart(s.cursor)" title="Stop here and edit this bar"><span id="where" aria-live="polite"></span><span id="measure"></span><span id="jump"></span></button><small id="lengthInfo"></small></div>
