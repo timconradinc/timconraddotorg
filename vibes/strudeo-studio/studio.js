@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),icon=name=>'<i data-lucide="'+name+'"></i>',icons=()=>lucide.createIcons(),range=n=>Array.from({length:n},(_,i)=>i),options=a=>a.map(n=>'<option>'+n+'</option>').join(''),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#3df4ed','#ff65b0','#ffb35f','#af92ff','#ff87dd','#78b3ff','#ffe679','#93ffbf'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
+const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#3df4ed','#ff65b0','#ffb35f','#69b6e8','#fd9873','#78b3ff','#ffe679','#93ffbf'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
 const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>Arrangement.single({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track)},'Intro',[empty(4)])
 let s=fresh(),bar=0,sel=0,undo=[],redo=[],volume=.72,ctx,playing=false,rec=false,replace=false,step=0,next=0,timer,epoch=0,toastTimer
 try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
@@ -26,6 +26,7 @@ function liveMode(){
 }
 function draw(){
  $('studio').setAttribute('data-genre',s.genre)
+ $('studio').setAttribute('data-scene',typeof Classical==='undefined'?'':Classical.scene(s))
  $('liveName').textContent=s.name
  $('liveGenre').textContent=s.genre
  Sounds.warm(s)
@@ -426,7 +427,7 @@ function exportCode(){
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','exportCode()')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
+function files(){show('Song files',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
 async function readSong(file){try{
  const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()

@@ -13,34 +13,34 @@ const Classical=(()=>{
   const pieces=[
     ['Ode to Joy','Beethoven',108,'psh',
       'CC GG Ca CG CC GG CF GC',
-      'EEFG GFED CCDE E..DD... EEFG GFED CCDE D..CC...'],
+      'EEFG GFED CCDE E..DD... EEFG GFED CCDE D..CC...','joy'],
     ['Für Elise','Beethoven',94,'phs',
       'aE aa EE aa aE aa EE aa',
-      'ejejeBdc A..CEAB. L..ELBc. A..E.e.j ejejeBdc A..CEAB. L..EcBA. A...'],
+      'ejejeBdc A..CEAB. L..ELBc. A..E.e.j ejejeBdc A..CEAB. L..EcBA. A...','elise'],
     ['Canon in D','Pachelbel',78,'shz',
       'DA bK GD GA DA bK GD GA',
-      'k.e. d.x. B.A. B.x. d.x. B.A. G.K. G.E.'],
+      'k.e. d.x. B.A. B.x. d.x. B.A. G.K. G.E.','canon'],
     ['Spring','Vivaldi',112,'zsp',
       'CC CG CF GG CC CG FG CC',
-      'C.EEE.D. C.GGG.F. E.EFF.E. D... C.EEE.D. C.GGG.F. E.FED.C. C...'],
+      'C.EEE.D. C.GGG.F. E.EFF.E. D... C.EEE.D. C.GGG.F. E.FED.C. C...','spring'],
     ['Twinkle Variations','Mozart',110,'phz',
       'CC FC FC GC CF CG FC GC',
-      'CCGG AAG. FFEE DDC. GGFF EED. FFEE DDC.'],
+      'CCGG AAG. FFEE DDC. GGFF EED. FFEE DDC.','twinkle'],
     ['In the Hall of the Mountain King','Grieg',124,'zpo',
       'aa aa cc GG aa aa aE aa',
-      'ABcd e.ce j.cj d.Bd ABcd e.ce a.geceg. a...'],
+      'ABcd e.ce j.cj d.Bd ABcd e.ce a.geceg. a...','king'],
     ['Prelude in C','J. S. Bach',72,'pho',
       'CC dd GG CC aa DD GG CC',
-      'CEGceGceCEGceGce CDAdfAdfCDAdfAdf BDFdfFdfBDFdfFdf CEGceGceCEGceGce CEGAeGAeCEGAeGAe DKAcdAcdDKAcdAcd DGBdgdgdDGBdgdgd CEGceGceCEGceGce'],
+      'CEGceGceCEGceGce CDAdfAdfCDAdfAdf BDFdfFdfBDFdfFdf CEGceGceCEGceGce CEGAeGAeCEGAeGAe DKAcdAcdDKAcdAcd DGBdgdgdDGBdgdgd CEGceGceCEGceGce','prelude'],
     ['Symphony No. 5','Beethoven',120,'osz',
       'cc cJ gg GG cc JJ gG cc',
-      '.GGGJ... J... .FFFD... D... .GGGJ... .TTTG... .dddB... c...'],
+      '.GGGJ... J... .FFFD... D... .GGGJ... .TTTG... .dddB... c...','fifth'],
     ['New World Symphony · Largo','Dvořák',76,'sph',
       'CC CC FF CG CC CC FG CC',
-      'E..GG... E..DD... E..GA..c A..GG... E..GG... E..DD... E..GD..E C...'],
+      'E..GG... E..DD... E..GA..c A..GG... E..GG... E..DD... E..GD..E C...','largo'],
     ['Surprise Symphony','Haydn',102,'pzs',
       'CC CC GG GG CC CC GG CC',
-      'CCEE GGE. FFDD BBG. CCEE GGE. FFDD C...']
+      'CCEE GGE. FFDD BBG. CCEE GGE. FFDD C...','surprise']
   ]
   function line(text){
     if(![4,8,16].includes(text.length))throw Error('Invalid pulse count '+text)
@@ -52,9 +52,9 @@ const Classical=(()=>{
     return row
   }
   function score(index,id){
-    const [name,,bpm,voices,harmony,melody]=pieces[index]
+    const [name,,bpm,voices,harmony,melody,preset]=pieces[index]
     const song=fresh(id)
-    Object.assign(song,{name,bpm,genre:'Classical',order:[],patterns:{}})
+    Object.assign(song,{name,bpm,preset,genre:'Classical',order:[],patterns:{}})
     const voice=(t,sample,v,release,slot)=>({
       ...track(t),sample,v,k:[50,60,release],...(slot===undefined?{}:{slot})
     })
@@ -93,5 +93,12 @@ const Classical=(()=>{
       [line(root+third+fifth+root.toLowerCase()),line(third+'...'),line('..'+fifth+'.'),line(root+'...')]])
     return song
   }
-  return {pieces,score}
+  function scene(song){
+    if(song.genre!=='Classical')return ''
+    if(song.preset)return pieces.find(piece=>piece[6]===song.preset)?.[6]||''
+    // Older preset saves have a title and three melodic voices, but no preset ID.
+    if(song.tracks.filter(tr=>tr.t===6).length===3)return pieces.find(piece=>piece[0]===song.name)?.[6]||''
+    return ''
+  }
+  return {pieces,score,scene}
 })()

@@ -112,6 +112,7 @@ const Arrangement = (() => {
   function template(song,type,form,playable,sizes=lengths(type,form)){
     const spec=catalog[type]
     delete song.kit
+    delete song.preset
     song.genre=type
     song.bpm=spec[0]
     song.tracks=[0,1,2,3,6].map(track)
