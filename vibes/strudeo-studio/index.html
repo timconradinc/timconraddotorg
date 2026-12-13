@@ -3,7 +3,6 @@
 <style>
 @font-face{font-family:Instrument;src:url(sans.woff2)}@font-face{font-family:Mono;src:url(mono.woff2)}
 *{box-sizing:border-box}body{--ink:#102f39;--sub:#59717a;--bg:#f0f4f5;--paper:white;--well:#eff3f4;--cell:#e7edef;--accent:#06d6a0;--edge:#dbe5e8;margin:0;color:var(--ink);background:var(--bg);font:16px Instrument,Arial,sans-serif}
-body.dark{--ink:#e4f2f4;--sub:#9db5bd;--bg:#04232e;--paper:#0c323f;--well:#184552;--cell:#204b58;--edge:#315865}
 button,input,select,textarea{font:inherit;color:inherit;border:none;background:none}button,select{cursor:pointer}button,select,.btn{font-weight:600;font-size:14px;padding:0 13px;height:38px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
 button:hover,select:hover{background-color:var(--edge)}button:active{transform:scale(.96)}button:disabled{opacity:.35;pointer-events:none}svg{width:18px;height:18px;stroke-width:1.9;flex:none}
 header{background:var(--paper)}.row,nav,.brand,.tools{display:flex;align-items:center;gap:10px}.wrap{max-width:1340px;width:92%;margin:auto}.head{height:76px;justify-content:space-between}.brand{font-weight:750;font-size:21px;letter-spacing:-.8px}.brand b{background:var(--accent);color:#073b4c;border-radius:11px;width:37px;height:37px;display:grid;place-items:center}.brand svg{width:27px;height:27px;stroke-width:2.5}
@@ -215,7 +214,7 @@ dialog select,dialog input{font-size:16px}
 .trackname .voice{min-width:0;white-space:normal;line-height:1.05}
 .trackname .ms{flex-shrink:0}
 }
-</style><link rel="stylesheet" href="coast.css?v=1499352637bf"></head>
+</style><link rel="stylesheet" href="coast.css?v=ea8318120cae"></head>
 <body><main id="studio" class="wrap"><div class="performance"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>
@@ -238,8 +237,12 @@ dialog select,dialog input{font-size:16px}
 <svg class="script" viewBox="0 0 222 81" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
 <path d="M59 21C88 -6 8 14 18 31C23 39 71 42 55 53C30 72 -20 61 16 50M90 9Q46 68 76 53L97 37Q80 68 99 54L114 38Q92 71 125 49M69 31L110 26M143 39C134 29 110 61 129 56Q145 49 166 11Q118 83 164 41Q145 71 182 44M170 30l2 -3M194 37C181 31 164 63 182 56C202 47 198 30 187 41Q192 52 215 40M40 77Q111 61 200 67"/>
 </svg></div>
-<div class="on-air"><b id="liveName"></b><span id="liveGenre"></span></div><div class="utilities row"><nav><button class="active" onclick="window.scrollTo(0,0)"><i data-lucide="panels-top-left"></i>Studio</button><button onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
-<div class="tools"><span class="saved row" id="saved"></span><button class="icon" aria-label="Toggle theme" onclick="theme()"><i data-lucide="moon"></i></button><button class="solid" onclick="files()"><i data-lucide="download"></i>Export</button></div></div></div></header>
+<div class="on-air"><b id="liveName"></b><span id="liveGenre"></span></div><div class="utilities row"><nav><button id="studioTab" class="active" aria-pressed="true" onclick="codeView(false)"><i data-lucide="panels-top-left"></i>Studio</button><button id="codeTab" aria-pressed="false" onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
+<div class="tools"><span class="saved row" id="saved"></span><button class="solid" onclick="showingCode?exportCode():files()"><i data-lucide="download"></i>Export</button></div></div></div></header>
+<section id="codePane" aria-label="Strudel code">
+<div class="score-head"><strong id="scoreTitle"></strong><span id="scorePosition"></span></div>
+<pre id="score" tabindex="0" aria-label="Generated Strudel code"></pre>
+</section>
 <div class="row title"><h1 id="song"></h1><button class="icon sub" onclick="renameSong()" title="Rename song"><i data-lucide="pencil"></i></button><button class="icon sub" title="Song menu" onclick="files()"><i data-lucide="ellipsis"></i></button><button class="green new-song" onclick="templates()"><i data-lucide="plus"></i>New song</button><button class="light preset" onclick="presets()"><i data-lucide="piano"></i>Preset</button>
 <div class="row genre-tools"><label for="genre">Genre</label><select id="genre" title="Changing genre replaces every section. Undo restores the song."></select>
 <button class="icon" id="genreLock" aria-pressed="false" title="Lock genre when randomizing" aria-label="Lock genre when randomizing" onclick="toggleGenreLock()"><i data-lucide="lock-open"></i></button>
@@ -249,4 +252,4 @@ dialog select,dialog input{font-size:16px}
 <div id="grid" class="grid"></div><div class="row foot"><button class="add" onclick="addTrack()"><i data-lucide="plus"></i>Add instrument</button><button class="end icon" onclick="go(-1)" title="Previous bar"><i data-lucide="chevron-left"></i></button><span id="bar" class="bar"></span><button class="icon" onclick="go(1)" title="Next bar"><i data-lucide="chevron-right"></i></button><button class="icon" title="Clear current bar only" aria-label="Clear current bar only" onclick="clearBar()"><i data-lucide="eraser"></i></button><button title="Duplicate bar" class="light" onclick="extend(true)"><i data-lucide="copy"></i><span class="hideSmall">Duplicate bar</span></button><button class="light" title="Add empty bar" onclick="extend(false)"><i data-lucide="plus"></i>Add bar</button></div></section>
 
 <div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><button class="light" id="instrumentSample" onclick="soundBrowser(sel)"></button><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section></div></main>
-<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js?v=a620cfdf8e28"></script><script src="arrangement.js?v=32181a56d1d3"></script><script src="sounds.js?v=91aed78d2c80"></script><script id="presetLibrary" src="classical.js?v=26ae1dca88ee"></script><script src="studio.js?v=60823e357899"></script></body></html>
+<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js?v=a620cfdf8e28"></script><script src="arrangement.js?v=32181a56d1d3"></script><script src="sounds.js?v=91aed78d2c80"></script><script id="presetLibrary" src="classical.js?v=26ae1dca88ee"></script><script src="studio.js?v=3669c5db940f"></script></body></html>

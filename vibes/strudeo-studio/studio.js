@@ -3,13 +3,11 @@ const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Cl
 const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>Arrangement.single({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track)},'Intro',[empty(4)])
 let s=fresh(),bar=0,sel=0,undo=[],redo=[],volume=.72,ctx,playing=false,rec=false,replace=false,step=0,next=0,timer,epoch=0,toastTimer
 try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
-try{if(localStorage.studioDark!=='no')document.body.classList.add('dark')}catch{}
-function theme(){localStorage.studioDark=document.body.classList.toggle('dark')?'yes':'no'}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
 function save(){try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML=icon('cloud-check')+'Saved locally'}catch{$('saved').textContent='Save failed'}icons()}
 function before(){undo.push(structuredClone(s));if(undo.length>80)undo.shift();redo=[]}
-function change(f){before();f();draw();save()}
-function historyMove(forward){let a=forward?redo:undo;if(!a.length)return;stopSong();(forward?undo:redo).push(s);s=a.pop();draw();save()}
+function change(f){before();f();draw();save();if(showingCode)renderCode()}
+function historyMove(forward){let a=forward?redo:undo;if(!a.length)return;stopSong();(forward?undo:redo).push(s);s=a.pop();draw();save();if(showingCode)renderCode()}
 $('genre').innerHTML=options(genres);$('section').innerHTML=options(Arrangement.roles)
 $('genre').onchange=()=>resetType($('genre').value,playing&&!rec)
 $('section').onchange=()=>change(()=>part().role=$('section').value)
@@ -217,6 +215,7 @@ function pad(slot){
  const n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+length)%length
  part().bars[Math.floor(n/16)][i][n%16]=1
  draw()
+ if(showingCode)renderCode()
 }
 
 const modal=$('modal')
@@ -340,22 +339,94 @@ function classicalPreset(index){
   loadArrangement(song,true)
   toast(song.name+' · Undo to restore')
 }
-function codeView(){
- const songBars=Arrangement.flatten(s),files={}
- let lines=s.tracks.map(({t,m,solo},i)=>{
- if(m||(!solo&&s.tracks.some(a=>a.solo)))return ''
- const sample=Sounds.exportId(s.tracks[i],s.genre,files)
- let pitch=t===3||t===6
- let p=songBars.map(b=>b[i].map(n=>!n?'~':pitch?36+n-1+(t===6?24:0):sample||['bd','sd','hh','','cp','lt','','cb'][t]).join(' ')).join(' ')
- return (pitch?'note':'s')+'("'+p+'")'+(pitch?'.s("'+(sample||'triangle')+'")':'')
- }).filter(Boolean)
- let code=Sounds.prelude(files)+'setcpm('+s.bpm+' / '+(4*songBars.length)+')\nstack(\n  '+lines.join(',\n  ')+'\n)'
- show('Strudel code','<p>Sample references load from the studio’s public sound library. Mixer levels and synth settings stay local.</p><textarea readonly id="source">'+esc(code)+'</textarea>'+btn('Copy code','copyCode()')+btn('Export code','downloadCode()'))
+// Use the same bar order and tokens for the player display and Strudel export.
+function scoreCode(song,formatted=false){
+ const files={},solo=song.tracks.some(tr=>tr.solo)
+ const lanes=song.tracks.flatMap((tr,i)=>{
+   if(tr.m||(solo&&!tr.solo))return []
+   const t=tr.t,pitch=t===3||t===6
+   const sample=Sounds.exportId(tr,song.genre,files)||['bd','sd','hh','triangle','cp','lt','triangle','cb'][t]
+   return [{i,pitch,base:t===3?36:60,sample,color:colors[t]}]
+ })
+ const span=(cls,text)=>formatted?'<span class="'+cls+'">'+esc(text)+'</span>':text
+ const blocks=[],total=Arrangement.total(song)
+ song.order.forEach(({key,times},index)=>{
+   const {bars,role}=song.patterns[key]
+   for(let pass=0;pass<times;pass++)bars.forEach((rows,b)=>{
+     const comment='// '+(index+1)+' · '+role+' · Bar '+(b+1)+'/'+bars.length+(times>1?' · Repeat '+(pass+1)+'/'+times:'')
+     const lines=lanes.map(({i,pitch,base,sample,color},lane)=>{
+       const tokens=rows[i].map((value,j)=>{
+         const token=value?(pitch?String(base+value-1):'0'):'~'
+         return formatted?'<i data-tick="'+j+'" class="'+(value?'note':'rest')+'">'+token+'</i>':token
+       }).join(' ')
+       const pattern=formatted?'<span class="events">'+tokens+'</span>':tokens
+       const call=span('fn',pitch?'note':'n')+'("'+pattern+'")'
+       const suffix='.'+span('fn','s')+'("'+span('sound',sample)+'")'+(lane<lanes.length-1?',':'')
+       return formatted?'<span class="lane" style="--voice:'+color+'">'+call+'<span class="suffix">'+suffix+'</span></span>':call+suffix
+     })
+     const body=lines.length?span('fn','stack')+'(\n    '+lines.join('\n    ')+'\n  )':'silence'
+     const block='  '+span('comment',comment)+'\n  '+body+(blocks.length<total-1?',':'')
+     blocks.push(formatted?'<span class="code-bar">'+block+'</span>':block)
+   })
+ })
+ return span('setup',Sounds.prelude(files))+span('fn','setcpm')+'('+song.bpm+' / 4)\n'+span('fn','cat')+'(\n'+blocks.join('\n')+'\n)'
+}
+let showingCode=false,codeBar=null
+function codeView(enabled=true){
+ showingCode=enabled
+ $('studio').classList.toggle('coding',enabled)
+ for(const id of ['studioTab','codeTab']){
+   const active=enabled===(id==='codeTab')
+   $(id).classList.toggle('active',active)
+   $(id).setAttribute('aria-pressed',String(active))
+ }
+ $('toast').hidden=true
+ if(enabled)renderCode()
+ else{$('score').textContent='';codeBar=null}
+ window.scrollTo(0,0)
+}
+function renderCode(){
+ $('scoreTitle').textContent=s.name
+ $('score').innerHTML=scoreCode(s,true)
+ codeBar=null
+ followCode(last,heardPass)
+}
+function absoluteBar(song,index,pass,b){
+ let offset=b+pass*Arrangement.pattern(song,index).bars.length
+ for(let i=0;i<index;i++)offset+=Arrangement.pattern(song,i).bars.length*song.order[i].times
+ return offset
+}
+function alignCode(){
+ if(!showingCode||!codeBar)return
+ const panel=$('score')
+ panel.scrollTop+=codeBar.getBoundingClientRect().top-panel.getBoundingClientRect().top-3
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(alignCode).observe($('score'))
+function followCode(n,repeat){
+ if(!showingCode)return
+ const current=absoluteBar(s,s.cursor,repeat,bar)
+ const panel=$('score')
+ const block=panel.getElementsByClassName('code-bar')[current]
+ if(!block)return
+ if(block!==codeBar){
+   codeBar?.querySelectorAll('.pulse').forEach(node=>node.classList.remove('pulse'))
+   codeBar?.classList.remove('current')
+   codeBar=block
+   block.classList.add('current')
+   alignCode()
+ }
+ block.querySelectorAll('.pulse').forEach(node=>node.classList.remove('pulse'))
+ if(playing&&n>=0)block.querySelectorAll('[data-tick="'+(n%16)+'"]').forEach(node=>node.classList.add('pulse'))
+ const info=part().role+' · '+(current+1)+' / '+Arrangement.total(s)
+ if($('scorePosition').textContent!==info)$('scorePosition').textContent=info
+}
+function exportCode(){
+ show('Export Strudel code','<p>Full song with sample references. Mixer and synth settings stay local.</p><textarea readonly id="source">'+esc(scoreCode(s))+'</textarea>'+btn('Copy code','copyCode()')+btn('Download .strudel','downloadCode()'))
 }
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','codeView()')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
+function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','exportCode()')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
 async function readSong(file){try{
  const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()
@@ -363,13 +434,14 @@ async function readSong(file){try{
 document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.repeat)return
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyMove(e.shiftKey);return}
  if(e.ctrlKey||e.metaKey||e.altKey)return
- if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key.length===1){let i=padKeys.indexOf(e.key.toUpperCase());if(i>=0)pad(i)}
+ if(e.code==='Space'){e.preventDefault();toggle()}else if(!showingCode&&e.key.length===1){let i=padKeys.indexOf(e.key.toUpperCase());if(i>=0)pad(i)}
 }
 
 const part=()=>Arrangement.pattern(s)
 let pass=0,loopPart=false,playIndex=0
 let heardPass=0
 function updateLocation(n,repeat){
+  followCode(n,repeat)
   const i=s.cursor,entry=s.order[i],p=part()
   const label=playing?(rec?'Recording':'Playing'):'Editing'
   const title=label+' · '+(i+1)+'/'+s.order.length+' '+p.role
