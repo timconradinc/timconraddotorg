@@ -29,6 +29,11 @@ function draw(){
 function choose(i){sel=i;instrument();hit(i)}
 function edit(i,j){let row=s.bars[bar][i];sel=i;change(()=>row[j]=row[j]?0:1);if(row[j]&&!playing)hit(i)}
 function extend(copy){let current=bar;stopSong();bar=current;change(()=>{s.bars.splice(bar+1,0,copy?structuredClone(s.bars[bar]):empty(s.tracks.length));bar++})}
+function clearAll(){
+  stopSong()
+  change(()=>{s.bars=[empty(s.tracks.length)]})
+  toast('All bars cleared · Undo to restore')
+}
 function clearBar(){change(()=>s.bars[bar]=empty(s.tracks.length))}
 function go(n){bar=(bar+n+s.bars.length)%s.bars.length;step=bar*16;draw()}
 function wave(id,c,k){
@@ -112,7 +117,34 @@ function randomize(g=s.genre,example=false){
  }))
  });modal.close();if(!playing)toggle()
 }
-function explore(){show('Explore','<p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(s.genre,true)')+'<h3>Generate by song type</h3>'+genres.map((n,i)=>btn(n,'randomize(genres['+i+'])')).join(''))}
+// Beethoven, Ode to Joy. Pitches are semitones above C plus one (zero is a rest).
+function classicalPreset(){
+  const phrase=[[5,5,6,8],[8,6,5,3],[1,1,3,5]]
+  const melody=[...phrase,[5,3,3],...phrase,[3,1,1]]
+  const bass=[[1,8],[1,8],[1,6],[1,8],[1,8],[1,8],[1,6],[8,1]]
+  stopSong()
+  change(()=>{
+    s.genre='Classical'
+    s.section='Verse'
+    s.bpm=108
+    s.tracks=[0,1,2,3,6].map(track)
+    s.tracks[3].v=46
+    s.tracks[3].k[2]=95
+    s.tracks[4].k[2]=100
+    sel=4
+    s.bars=melody.map((notes,i)=>{
+      const rows=empty(5)
+      const positions=notes.length===3?[0,6,8]:[0,4,8,12]
+      notes.forEach((pitch,j)=>rows[4][positions[j]]=pitch)
+      bass[i].forEach((pitch,j)=>rows[3][8*j]=pitch)
+      return rows
+    })
+  })
+  modal.close()
+  toggle()
+  toast('Ode to Joy · Undo restores your song')
+}
+function explore(){show('Explore','<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(s.genre,true)')+'<h3>Generate by song type</h3>'+genres.map((n,i)=>btn(n,'randomize(genres['+i+'])')).join(''))}
 function codeView(){
  let lines=s.tracks.map(({t,m,solo},i)=>{
  if(m||(!solo&&s.tracks.some(a=>a.solo)))return ''
