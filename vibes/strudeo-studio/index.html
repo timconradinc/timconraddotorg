@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strudel Studio</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strudel Studio</title><link rel="icon" href="data:,">
 <style>
 @font-face{font-family:Instrument;src:url(sans.woff2)}@font-face{font-family:Mono;src:url(mono.woff2)}
 *{box-sizing:border-box}body{--ink:#102f39;--sub:#59717a;--bg:#f0f4f5;--paper:white;--well:#eff3f4;--cell:#e7edef;--accent:#06d6a0;--edge:#dbe5e8;margin:0;color:var(--ink);background:var(--bg);font:16px Instrument,Arial,sans-serif}
@@ -149,11 +149,41 @@ html{scroll-padding-top:185px}
 #padRack.expanded .pad{height:70px}
 #padRack.expanded .pad svg{display:none}
 }
+
+.title{flex-wrap:wrap;gap:6px}
+.title h1{min-width:0;max-width:35%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.genre-tools{margin-left:auto;gap:6px;font-size:14px;font-weight:600}
+.genre-tools select,.genre-tools .icon{background-color:var(--paper)}
+.genre-tools #genreLock[aria-pressed=true]{background:#06d6a0;color:#073441}
+.new-song{margin-left:8px}
+#draft .field{flex-wrap:wrap;margin:12px 0}
+#draft input[type=text]{margin:0;width:auto;flex:1;min-width:110px}
+#draft .actions{margin-top:16px}
+#draft .genre-choice{display:flex;gap:6px;flex-wrap:wrap}
+#draft .form-preview{margin:14px 0 8px}
+#draft .note{font-size:14px;color:var(--sub);margin:16px 0 0}
+#draft .backup{height:auto;text-decoration:underline;padding:0;color:inherit}
+@media(max-width:840px){
+.title .new-song{margin-left:auto}
+.genre-tools{width:100%;margin:6px 0 0;gap:4px}
+.genre-tools #genre{margin:0;max-width:none;min-width:0;flex:1}
+.genre-tools button{padding:0 9px}
+.title h1{max-width:calc(100% - 205px)}
+}
+@media(max-width:380px){
+.genre-tools{flex-wrap:wrap}
+.genre-tools #rollSong{width:100%}
+#draft .genre-choice{width:100%}
+#draft .genre-choice>*{flex:1}
+}
 </style></head>
 <body><header><div class="wrap head row"><div class="brand"><b><i data-lucide="audio-lines"></i></b>Strudel Studio</div>
 <nav><button class="active" onclick="window.scrollTo(0,0)"><i data-lucide="panels-top-left"></i>Studio</button><button onclick="explore()"><i data-lucide="compass"></i>Explore</button><button onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
 <div class="tools"><span class="saved row" id="saved"></span><button class="icon" aria-label="Toggle theme" onclick="theme()"><i data-lucide="moon"></i></button><button class="solid" onclick="files()"><i data-lucide="download"></i>Export</button></div></div></header>
-<main class="wrap"><div class="row title"><h1 id="song"></h1><button class="icon sub" onclick="renameSong()" title="Rename song"><i data-lucide="pencil"></i></button><button class="icon sub" title="Song menu" onclick="files()"><i data-lucide="ellipsis"></i></button><span class="end sub">Song type · whole song</span><select id="genre" title="Generate a new arrangement for this song type. Undo restores the previous song." aria-label="Song type"></select></div>
+<main class="wrap"><div class="row title"><h1 id="song"></h1><button class="icon sub" onclick="renameSong()" title="Rename song"><i data-lucide="pencil"></i></button><button class="icon sub" title="Song menu" onclick="files()"><i data-lucide="ellipsis"></i></button><button class="green new-song" onclick="templates()"><i data-lucide="plus"></i>New song</button>
+<div class="row genre-tools"><label for="genre">Genre</label><select id="genre" title="Changing genre replaces every section. Undo restores the song."></select>
+<button class="icon" id="genreLock" aria-pressed="false" title="Lock genre when randomizing" aria-label="Lock genre when randomizing" onclick="toggleGenreLock()"><i data-lucide="lock-open"></i></button>
+<button class="solid" id="rollSong" onclick="randomSong()" title="Generate a new genre, tempo and arrangement"><i data-lucide="dices"></i>Randomize song</button></div></div>
 <div class="performance"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>

@@ -72,12 +72,12 @@ const Arrangement = (() => {
     if(pass+1<song.order[index].times)return [index,pass+1]
     return [loop?index:(index+1)%song.order.length,0]
   }
-  function compose(type,letter,b){
+  function compose(type,letter,b,offset=0){
     const [, , ,kick,snare,bass,scale]=catalog[type]
     const rows=empty(5)
     const soft='IOKL'.includes(letter),big='CDHES'.includes(letter)
     const notes=[...scale].map(x=>parseInt(x,16)+1)
-    const root=(Object.keys(labels).indexOf(letter)+b)%notes.length
+    const root=(Object.keys(labels).indexOf(letter)+b+offset)%notes.length
     const set=(row,steps,value)=>[...steps].forEach((x,i)=>rows[row][parseInt(x,16)]=value(i))
     if(!soft){
       set(0,kick,()=>1)
@@ -116,10 +116,12 @@ const Arrangement = (() => {
     song.tracks=[0,1,2,3,6].map(track)
     song.patterns={}
     song.cursor=0
+    // Use one scale offset throughout the arrangement so repeated phrases fit together.
+    const offset=Math.floor(Math.random()*spec[6].length)
     const ids={}
     song.order=[...spec[form]].map(letter=>{
       if(!ids[letter]){
-        const bars=range(sizes[letter]).map(b=>playable?compose(type,letter,b):empty(5))
+        const bars=range(sizes[letter]).map(b=>playable?compose(type,letter,b,offset):empty(5))
         ids[letter]=store(song,{role:labels[letter],bars})
       }
       return {key:ids[letter],times:1}

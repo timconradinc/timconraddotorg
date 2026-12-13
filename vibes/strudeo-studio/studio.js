@@ -218,8 +218,7 @@ function codeView(){
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','codeView()')+btn('Blank song','newSong()')+btn('Song templates','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
-function newSong(){stopSong();change(()=>s=fresh(s.id+1));modal.close();toast('New song · Undo restores the previous song')}
+function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','codeView()')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
 async function readSong(file){try{
  const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()
@@ -324,19 +323,54 @@ function managePart(){
   ${s.order.length>1?btn('Remove segment','arrange(()=>Arrangement.remove(s))'):''}
   </div>`)
 }
+let genreLocked=false
+function toggleGenreLock(){
+  genreLocked=!genreLocked
+  const lock=$('genreLock')
+  lock.setAttribute('aria-pressed',String(genreLocked))
+  lock.title=genreLocked?'Unlock genre when randomizing':'Lock genre when randomizing'
+  lock.setAttribute('aria-label',lock.title)
+  lock.innerHTML=icon(genreLocked?'lock':'lock-open')
+  $('rollSong').title=genreLocked?'Regenerate every section in this genre':'Generate a new genre, tempo and arrangement'
+  icons()
+  toast(genreLocked?'Randomize will keep the genre':'Randomize will change the genre')
+}
+function otherGenre(current){return pick(genres.filter(type=>type!==current))}
+function randomSong(){
+  resetType(genreLocked?s.genre:otherGenre(s.genre),true)
+}
 function templates(){
-  show('Start from a song type',`<label class="field">Song type<select id="stylePick" onchange="previewForm()">${options(genres)}</select></label>
-  <label class="field">Structure<select id="formPick" onchange="previewForm()"><option value="1">Full</option><option value="2">Short</option></select></label>
-  <div id="formPreview" class="form-preview"></div><small id="formTime"></small>
-  <p>Repeated sections are linked. A new song replaces the current arrangement. Undo restores it.</p>
-  <div class="actions"><button class="green" onclick="useForm(true)">Create with music</button><button class="light" onclick="useForm(false)">Empty structure</button><button class="light" onclick="download(JSON.stringify(s),'.json')">Save current song</button></div>`)
+  show('New song',`<div id="draft">
+  <label class="field">Song name<input type="text" id="draftName" maxlength="48" value="${pick(names.filter(n=>n!==s.name))}"></label>
+  <div class="field"><label for="stylePick">Genre</label><div class="genre-choice"><select id="stylePick" onchange="previewForm()">${options(genres)}</select>
+  <button class="light" onclick="rollDraftGenre()">${icon('dices')}Random genre</button></div></div>
+  <label class="field">Song structure<select id="formPick" onchange="previewForm()"><option value="1">Full song</option><option value="2">Short song</option><option value="0">One blank bar</option></select></label>
+  <div id="formPreview" class="form-preview"></div><small id="formTime" aria-live="polite"></small>
+  <p class="note">Creating a song replaces the current arrangement. <button class="backup" onclick="download(JSON.stringify(s),'.json')">Save a copy first</button> or use Undo to go back.</p>
+  <div class="actions"><button id="createMusic" class="green" onclick="useForm(true)">${icon('play')}Create & play</button>
+  <button id="createEmpty" class="light" onclick="useForm(false)">Create empty structure</button></div></div>`)
   $('stylePick').value=s.genre
+  $('formPick').value='1'
+  previewForm()
+}
+function rollDraftGenre(){
+  $('stylePick').value=otherGenre($('stylePick').value)
   previewForm()
 }
 let previewSizes
 function previewForm(){
   const type=$('stylePick').value,form=Number($('formPick').value)
-  const spec=Arrangement.catalog[type],letters=[...spec[form]]
+  const spec=Arrangement.catalog[type]
+  $('createMusic').hidden=!form
+  $('createMusic').style.display=form?'':'none'
+  $('createEmpty').textContent=form?'Create empty structure':'Create blank song'
+  $('createEmpty').className=form?'light':'green'
+  if(!form){
+    $('formPreview').textContent='Intro · 1 empty bar'
+    $('formTime').textContent=type+' · '+spec[0]+' BPM · 4 tracks'
+    return
+  }
+  const letters=[...spec[form]]
   previewSizes=Arrangement.lengths(type,form,Arrangement.total(s))
   const total=letters.reduce((n,l)=>n+previewSizes[l],0)
   $('formPreview').innerHTML=letters.map(l=>'<span>'+Arrangement.labels[l]+' · '+previewSizes[l]+(previewSizes[l]===1?' bar':' bars')+'</span>').join('')
@@ -361,7 +395,13 @@ function resetType(type,resume){
 }
 function useForm(playable){
   const type=$('stylePick').value,form=Number($('formPick').value)
-  loadArrangement(Arrangement.template(fresh(s.id+1),type,form,playable,previewSizes),playable)
+  const song=fresh(s.id+1)
+  song.name=$('draftName').value.trim()||song.name
+  song.genre=type
+  song.bpm=Arrangement.catalog[type][0]
+  if(form)Arrangement.template(song,type,form,playable,previewSizes)
+  loadArrangement(song,Boolean(form&&playable))
+  toast('New song · '+song.name+' · '+type)
 }
 
 draw();save();wave('scope','#22daaf',1)
