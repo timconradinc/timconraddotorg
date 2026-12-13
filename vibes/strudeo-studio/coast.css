@@ -217,3 +217,39 @@ header{margin-top:5px;background:var(--chrome);padding:5px;border-radius:23px 23
 @media(min-width:761px) and (min-height:721px){
  .live #padRack .pad{height:clamp(66px,calc((100svh - 440px)/4),144px)}
 }
+
+.title .preset{margin:0}
+.title h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(30%,310px)}
+#program{display:grid;gap:6px}
+#program button{width:100%;height:auto;min-height:52px;text-align:left;margin:0;padding:7px 11px;gap:10px;white-space:normal}
+#program button b{font:bold 14px Mono;color:#a01721}
+#program button span{flex:1}
+#program button small{display:block;color:#704627;font-size:12px;margin-top:2px}
+#program button svg{color:#a01721}
+#program button:hover{background:#ffe0a1}
+.preset-intro{margin:0 0 12px;line-height:1.4;font-size:14px}
+.preset-intro button{height:auto;text-decoration:underline;padding:0}
+#draft details{padding-top:12px;margin-top:18px;border-top:1px solid var(--edge)}
+#draft summary{cursor:pointer;font-weight:bold}
+#draft details p{font-size:14px}
+@media(max-width:1100px){
+ .title .genre-tools{width:100%;justify-content:flex-end}
+ .title .new-song{margin-left:auto}
+ .title h1{max-width:calc(100% - 345px)}
+}
+@media(max-width:820px){
+ .title h1{max-width:calc(100% - 216px)}
+ .title .new-song,.title .preset{padding-inline:9px;gap:4px}
+}
+@media(max-width:480px){
+ .title{gap:5px}
+ .title h1{max-width:calc(100% - 175px);font-size:18px}
+ .title .new-song,.title .preset{padding-inline:7px;font-size:13px}
+ .title .preset svg{display:none}
+ #program button{min-height:56px}
+}
+#draft details.quick-styles{border:0;margin:0;padding:0}
+#draft .quick-styles summary{font-size:14px;padding-block:6px}
+#draft .quick-styles .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(113px,1fr));gap:8px}
+#draft .quick-styles button{padding-inline:4px;font-size:13px;min-height:42px;margin:0}
+@media(max-width:480px){#draft .genre-choice{width:100%;gap:4px}#draft .genre-choice>*{min-width:0;flex:1;font-size:13px;padding-left:5px}#draft .genre-choice button{padding-inline:5px;gap:3px}}

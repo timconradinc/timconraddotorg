@@ -168,7 +168,9 @@ const Arrangement = (() => {
     check(Array.isArray(o.tracks)&&int(o.tracks.length,4,16)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
     const slots=new Set()
     for(const tr of o.tracks){
-      if(tr.slot!==undefined)check(Number.isInteger(tr.slot)&&({0:0,1:1,2:2,3:7,12:4,13:5,14:1,15:7})[tr.slot]===tr.t)
+      if(tr.slot!==undefined)check(Number.isInteger(tr.slot)&&(
+        ({0:0,1:1,2:2,3:7,12:4,13:5,14:1,15:7})[tr.slot]===tr.t||
+        (tr.t===6&&[3,15].includes(tr.slot))))
       const lane=tr.slot===undefined?'track'+tr.t:tr.slot
       check(!slots.has(lane))
       slots.add(lane)
@@ -179,7 +181,7 @@ const Arrangement = (() => {
     check(o.order.every(p=>int(p.key,1,1e8)&&o.patterns[p.key]&&int(p.times,1,16)))
     for(const p of Object.values(o.patterns)){
       check(roles.includes(p.role)&&Array.isArray(p.bars)&&p.bars.length)
-      check(p.bars.every(b=>Array.isArray(b)&&b.length===o.tracks.length&&b.every(r=>Array.isArray(r)&&r.length===16&&r.every(n=>int(n,0,12)))))
+      check(p.bars.every(b=>Array.isArray(b)&&b.length===o.tracks.length&&b.every((r,i)=>Array.isArray(r)&&r.length===16&&r.every(n=>int(n,0,o.tracks[i].t===6?24:12)))))
     }
     return o
   }

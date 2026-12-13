@@ -165,7 +165,7 @@ const padTypes=[0,1,2,7,4,5,7,6,0,1,2,3,4,5,1,7]
 const extras={0:'kick_bap',1:'rim',2:'hat_open',3:'clave',12:'snap',13:'tom_high',14:'sn_room',15:'cowbell'}
 const primary=[8,9,10,11,4,5,7,6]
 const slotOf=tr=>tr.slot??primary[tr.t]
-const trackName=tr=>tr.slot===undefined?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
+const trackName=tr=>tr.slot===undefined&&!(tr.t===6&&tr.sample)?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
 function padBank(){
  const used=new Set(s.tracks.map(tr=>Sounds.id(tr,s.genre)))
  const bank=[]
@@ -282,51 +282,40 @@ function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(s
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
 function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);modal.close()}
+function starterRow(t){
+ return range(16).map(j=>([[0,4,8,12],[4,12],[2,6,10,14],[0,6,8,14]][t]||[]).includes(j)?1:0)
+}
 function randomize(example=false){
  const g=s.genre
  let d=genres.indexOf(g)
  change(()=>{
  Arrangement.unlink(s)
-
- part().bars[bar]=s.tracks.map(({t})=>range(16).map(j=>{
+ if(example){
+   for(const t of [0,1,2,3]){
+     if(!s.tracks.some(tr=>tr.t===t&&tr.slot===undefined))appendTrack(track(t))
+   }
+ }
+ part().bars[bar]=s.tracks.map(({t,slot})=>example?starterRow(slot===undefined?t:-1):range(16).map(j=>{
  let chance=[j%4===0?.94:.11,[4,12].includes(j)?.98:.055,j%2===0?.91:.16,j%4===0?.72:.12,.12,.1,.18,.08][t]
  if(t===0&&[0,4,5,6,10].includes(d))chance=[0,6,8,11].includes(j)?.96:.06
  if(t===1&&d===0)chance=j===8?1:.04
  if(d===11)chance*=.5
- if(example)return ([[0,4,8,12],[4,12],[2,6,10,14],[0,6,8,14]][t]||[]).includes(j)?1:0
  return Math.random()<chance?(t===3||t===6?pick([1,4,6,8,11]):1):0
  }))
  });modal.close();if(!playing)toggle()
 }
-// Beethoven, Ode to Joy. Pitches are semitones above C plus one (zero is a rest).
-function classicalPreset(){
-  const phrase=[[5,5,6,8],[8,6,5,3],[1,1,3,5]]
-  const melody=[...phrase,[5,3,3],...phrase,[3,1,1]]
-  const bass=[[1,8],[1,8],[1,6],[1,8],[1,8],[1,8],[1,6],[8,1]]
-  stopSong()
-  change(()=>{
-    delete s.kit
-    s.genre='Classical'
-    Arrangement.single(s,'Theme',[])
-    s.bpm=108
-    s.tracks=[0,1,2,3,6].map(track)
-    s.tracks[3].v=46
-    s.tracks[3].k[2]=95
-    s.tracks[4].k[2]=100
-    sel=4
-    part().bars=melody.map((notes,i)=>{
-      const rows=empty(5)
-      const positions=notes.length===3?[0,6,8]:[0,4,8,12]
-      notes.forEach((pitch,j)=>rows[4][positions[j]]=pitch)
-      bass[i].forEach((pitch,j)=>rows[3][8*j]=pitch)
-      return rows
-    })
-  })
-  modal.close()
-  toggle()
-  toast('Ode to Joy · Undo restores your song')
+function presets(){
+  for(const key of ['steinway','gm_string_ensemble_1','harp','gm_pizzicato_strings','organ_full','gm_acoustic_bass'])Sounds.load(key)
+  show('Classical presets',`<p class="preset-intro">Choose a short arrangement to play and edit. Each has four sections and four instruments. <button onclick="download(JSON.stringify(s),'.json')">Save a copy first</button> or use Undo to restore your song.</p>
+    <div id="program">${Classical.pieces.map(([title,composer,bpm],i)=>
+      `<button class="light" onclick="classicalPreset(${i})" aria-label="Play ${title}"><b>${String(i+1).padStart(2,'0')}</b><span>${title}<small>${composer} · ${bpm} BPM</small></span>${icon('play')}</button>`).join('')}</div>`)
+  modal.scrollTop=0
 }
-function explore(){show('Explore',btn('Song templates','templates()')+'<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(true)')+'<h3>Generate a whole song</h3><p>Replaces all sections. Undo restores your song.</p>'+genres.map((n,i)=>btn(n,'resetType(genres['+i+'],true)')).join(''))}
+function classicalPreset(index){
+  const song=Classical.score(index,s.id+1)
+  loadArrangement(song,true)
+  toast(song.name+' · Undo to restore')
+}
 function codeView(){
  const songBars=Arrangement.flatten(s),files={}
  let lines=s.tracks.map(({t,m,solo},i)=>{
@@ -493,14 +482,26 @@ function templates(){
   <label class="field">Song name<input type="text" id="draftName" maxlength="48" value="${pick(names.filter(n=>n!==s.name))}"></label>
   <div class="field"><label for="stylePick">Genre</label><div class="genre-choice"><select id="stylePick" onchange="previewForm()">${options(genres)}</select>
   <button class="light" onclick="rollDraftGenre()">${icon('dices')}Random genre</button></div></div>
-  <label class="field">Song structure<select id="formPick" onchange="previewForm()"><option value="1">Full song</option><option value="2">Short song</option><option value="0">One blank bar</option></select></label>
+  <details class="quick-styles"><summary>Explore genres</summary>
+  <p>Choose a genre to create and play a complete song using the name above. Undo restores the current song.</p>
+  <div class="actions">${genres.map((name,i)=>btn(name,'quickSong('+i+')')).join('')}</div></details>
+  <label class="field">Song structure<select id="formPick" onchange="previewForm()"><option value="1">Full song</option><option value="2">Short song</option><option value="3">Starter beat</option><option value="0">One blank bar</option></select></label>
   <div id="formPreview" class="form-preview"></div><small id="formTime" aria-live="polite"></small>
   <p class="note">Creating a song replaces the current arrangement. <button class="backup" onclick="download(JSON.stringify(s),'.json')">Save a copy first</button> or use Undo to go back.</p>
   <div class="actions"><button id="createMusic" class="green" onclick="useForm(true)">${icon('play')}Create & play</button>
-  <button id="createEmpty" class="light" onclick="useForm(false)">Create empty structure</button></div></div>`)
+  <button id="createEmpty" class="light" onclick="useForm(false)">Create empty structure</button></div>
+  <details><summary>Try a beat in the current song</summary><p>Replace only the selected bar. The rest of your arrangement stays intact.</p>
+  <button class="light" onclick="randomize(true)">Apply starter beat to this bar</button></details></div>`)
+  modal.scrollTop=0
   $('stylePick').value=s.genre
   $('formPick').value='1'
   previewForm()
+}
+function quickSong(index){
+  $('stylePick').value=genres[index]
+  $('formPick').value='1'
+  previewForm()
+  useForm(true)
 }
 function rollDraftGenre(){
   $('stylePick').value=otherGenre($('stylePick').value)
@@ -514,6 +515,12 @@ function previewForm(){
   $('createMusic').style.display=form?'':'none'
   $('createEmpty').textContent=form?'Create empty structure':'Create blank song'
   $('createEmpty').className=form?'light':'green'
+  if(form===3){
+    $('formPreview').textContent='Intro · 1 bar · Kick, snare, hi-hat and bass'
+    $('formTime').textContent=type+' · '+spec[0]+' BPM'
+    $('createEmpty').textContent='Create blank song'
+    return
+  }
   if(!form){
     $('formPreview').textContent='Intro · 1 empty bar'
     $('formTime').textContent=type+' · '+spec[0]+' BPM · 4 tracks'
@@ -548,7 +555,9 @@ function useForm(playable){
   song.name=$('draftName').value.trim()||song.name
   song.genre=type
   song.bpm=Arrangement.catalog[type][0]
-  if(form)Arrangement.template(song,type,form,playable,previewSizes)
+  if(form===3){
+    if(playable)Arrangement.pattern(song).bars[0]=song.tracks.map(tr=>starterRow(tr.t))
+  }else if(form)Arrangement.template(song,type,form,playable,previewSizes)
   loadArrangement(song,Boolean(form&&playable))
   toast('New song · '+song.name+' · '+type)
 }
