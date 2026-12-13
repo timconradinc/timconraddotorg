@@ -1,13 +1,38 @@
 const $=id=>document.getElementById(id),icon=name=>'<i data-lucide="'+name+'"></i>',icons=()=>lucide.createIcons(),range=n=>Array.from({length:n},(_,i)=>i),options=a=>a.map(n=>'<option>'+n+'</option>').join(''),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#3df4ed','#ff65b0','#ffb35f','#69b6e8','#fd9873','#78b3ff','#ffe679','#93ffbf'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
 const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>Arrangement.single({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track)},'Intro',[empty(4)])
+const primary=[8,9,10,11,4,5,7,6]
+const slotOf=tr=>tr.slot??primary[tr.t]
 let s=fresh(),bar=0,sel=0,undo=[],redo=[],volume=.72,ctx,playing=false,rec=false,replace=false,step=0,next=0,timer,epoch=0,toastTimer
+let layouts={}
+try{
+ const saved=JSON.parse(localStorage.studioPadLayouts||'{}')
+ for(const genre of genres){
+   const layout=saved?.[genre]
+   if(layout&&(layout.kit===undefined||genres.includes(layout.kit))&&(layout.pads===undefined||Arrangement.validPads(layout.pads)))layouts[genre]=layout
+ }
+}catch{}
+function saveLayouts(){
+ try{localStorage.studioPadLayouts=JSON.stringify(layouts);return true}catch{return false}
+}
 try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
 function save(){try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML=icon('cloud-check')+'Saved locally'}catch{$('saved').textContent='Save failed'}icons()}
-function before(){undo.push(structuredClone(s));if(undo.length>80)undo.shift();redo=[]}
+function before(){undo.push(structuredClone({song:s,layouts}));if(undo.length>80)undo.shift();redo=[]}
 function change(f){before();f();draw();save();if(showingCode)renderCode()}
-function historyMove(forward){let a=forward?redo:undo;if(!a.length)return;stopSong();(forward?undo:redo).push(s);s=a.pop();draw();save();if(showingCode)renderCode()}
+function historyMove(forward){
+ const from=forward?redo:undo,to=forward?undo:redo
+ if(!from.length)return
+ stopSong()
+ to.push({song:s,layouts})
+ const previous=from.pop()
+ s=previous.song
+ layouts=previous.layouts
+ saveLayouts()
+ draw()
+ save()
+ if(showingCode)renderCode()
+}
 $('genre').innerHTML=options(genres);$('section').innerHTML=options(Arrangement.roles)
 $('genre').onchange=()=>resetType($('genre').value,playing&&!rec)
 $('section').onchange=()=>change(()=>part().role=$('section').value)
@@ -69,14 +94,14 @@ function draw(){
  }
  $('liveName').textContent=s.name
  $('liveGenre').textContent=s.genre
- Sounds.warm(s)
+ Sounds.warm(s.tracks.map(tr=>padVoice(tr)),s.genre)
  bar=Math.min(bar,part().bars.length-1);sel=Math.min(sel,s.tracks.length-1)
  $('song').textContent=s.id+' - '+s.name;$('genre').value=s.genre;$('bpm').value=s.bpm;$('section').value=part().role;drawOrder()
  $('click').innerHTML=icon('timer')+(s.click?'Click on':'Click off');$('click').title='Metronome click';$('click').classList.toggle('active',s.click)
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('bar').textContent=(bar+1)+' / '+part().bars.length
  $('play').innerHTML=icon(playing?'pause':'play')
  const groups=f=>range(4).map(g=>'<div class="group">'+range(4).map(j=>f(g*4+j)).join('')+'</div>').join('')
- $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${trackName(s.tracks[i])}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${trackName(s.tracks[i])} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
+ $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(tr=>padVoice(tr)).map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${trackName(s.tracks[i])}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${trackName(s.tracks[i])} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
  $('voice').innerHTML=options(s.tracks.map(trackName))
  drawPads()
  instrument();icons()
@@ -96,8 +121,8 @@ function wave(id,c,k){
  for(let x=0;x<w;x+=4){let z=x/w,v=Math.exp(-z*2.7)*(.3+.7*Math.abs(Math.sin(x*k+.3)*Math.cos(z*14)))*Math.min(1,z*20);g.fillRect(x,h*(1-v)/2,2,Math.max(2,h*v))}
 }
 function instrument(){
- $('instrumentSample').textContent=Sounds.names[Sounds.id(s.tracks[sel],s.genre)]
- const {t,k}=s.tracks[sel];$('voice').selectedIndex=sel;wave('wave',colors[t],.3+t*.04+k[0]*.001)
+ $('instrumentSample').textContent=voiceName(padVoice(s.tracks[sel]))
+ const {t,k}=padVoice(s.tracks[sel]);$('voice').selectedIndex=sel;wave('wave',colors[t],.3+t*.04+k[0]*.001)
  let labels=[['Tune','Punch','Decay'],['Tone','Snap','Decay'],['Tone','Open','Decay'],['Tune','Drive','Release']][t]||['Tune','Level','Decay']
  $('knobs').innerHTML=labels.map((n,j)=>`<label><div tabindex="0" role="slider" aria-label="${n}" aria-valuenow="${k[j]}" class="knob" style="--c:${colors[t]};--v:${k[j]*2.8}deg"></div>${n}</label>`).join('')
  document.querySelectorAll('.knob').forEach((el,j)=>{
@@ -139,7 +164,7 @@ function silencePlayback(){
   voices.clear()
 }
 function hit(i,time,notes=1,preview=null,voice=null,gap=90/s.bpm){
- let a=audio(),start=time||a.currentTime,tr=voice||s.tracks[i]
+ let a=audio(),start=time||a.currentTime,tr=voice||(s.tracks[i]&&padVoice(s.tracks[i]))
  if(preview===null&&i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
  let {t,k,v}=tr||{t:-1,k:[50,50,0],v:75},gain=a.createGain(),src,amp=volume*v/100*(.3+k[1]/100),tune=2**((k[0]-50)/80),dur=[.45,.18,.08,.32,.14,.27,.26,.6][t]||.035;dur*=.4+k[2]/70
  if(tr){
@@ -191,7 +216,7 @@ function mark(n,index,repeat){
  $('state').textContent=n<0?'Count in '+(5+Math.floor(n/4)):rec?'Recording':part().role+' · '+(repeat+1)+'/'+s.order[index].times
 }
 function noteGap(index,repeat,n,i){
- const limit=s.tracks[i].t===3?4:8
+ const limit=padVoice(s.tracks[i]).t===3?4:8
  let bars=Arrangement.pattern(s,index).bars
  for(let offset=1;offset<limit;offset++){
    n++
@@ -217,7 +242,7 @@ function tick(){
  if(n%4===0&&(n<0||s.click))hit(-1,next)
  if(n>=0)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{
    if(!r[n%16])return
-   const t=s.tracks[i].t
+   const t=padVoice(s.tracks[i]).t
    hit(i,next,r[n%16],null,null,t===3||t===6?noteGap(index,repeat,n,i):undefined)
  })
  setTimeout(()=>{if(epoch===stamp&&playing)mark(n,index,repeat)},Math.max(0,(next-a.currentTime)*1000))
@@ -236,7 +261,7 @@ function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silence
    tick()
  }
  // A new kit may still be decoding. Keep Stop responsive and bound the wait offline.
- const pending=Sounds.ready(s)
+ const pending=Sounds.ready(s.tracks.map(tr=>padVoice(tr)),s.genre)
  if(!pending)return begin()
  $('state').textContent='Loading sounds'
  Promise.race([pending,new Promise(resolve=>setTimeout(resolve,500))]).then(begin)
@@ -244,26 +269,66 @@ function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silence
 function stopSong(){if(playing)toggle();heardPass=0;pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
 function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
 // Each pad keeps its own lane, created on the first recorded hit.
+// Keep the composition lane stable while changing the sound played by a physical pad.
 const padKeys='1234QWERASDFZXCV'
-const padTypes=[0,1,2,7,4,5,7,6,0,1,2,3,4,5,1,7]
-const extras={0:'kick_bap',1:'rim',2:'hat_open',3:'clave',12:'snap',13:'tom_high',14:'sn_room',15:'cowbell'}
-const primary=[8,9,10,11,4,5,7,6]
-const slotOf=tr=>tr.slot??primary[tr.t]
-const trackName=tr=>tr.sample==='synth'||(tr.slot===undefined&&!(tr.t===6&&tr.sample))?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
+const extraSlots=[0,1,2,3,12,13,14,15]
+const families=['Kick','Snare','Hi-hat & cymbals','Bass','Clap','Tom','Keys, strings & guitars','Bells & percussion']
+const highlights={
+ Reggae:'gm_electric_guitar_clean gm_electric_piano_1 conga shaker_small',
+ Rock:'gm_electric_guitar_clean gm_electric_bass_finger gm_drawbar_organ hat_open',
+ Country:'gm_acoustic_guitar_nylon gm_electric_guitar_clean steinway tambourine',
+ Pop:'steinway gm_pad_2_warm gm_acoustic_guitar_steel snap',
+ 'Hip-hop':'gm_electric_piano_1 gm_synth_bass_1 gm_string_ensemble_1 sn_snap',
+ Funk:'gm_drawbar_organ gm_electric_piano_1 gm_electric_bass_finger conga',
+ Jazz:'gm_vibraphone gm_electric_piano_1 gm_electric_guitar_clean hihat',
+ Blues:'gm_electric_guitar_clean steinway gm_overdriven_guitar hat_open',
+ Classical:'harp gm_string_ensemble_1 gm_pizzicato_strings organ_full',
+ House:'gm_pad_2_warm gm_synth_bass_1 gm_drawbar_organ hat_tight',
+ 'Drum and bass':'gm_synth_bass_2 gm_electric_piano_2 gm_string_ensemble_1 hat_open',
+ Ambient:'harp gm_vibraphone gm_string_ensemble_1 gm_electric_piano_2',
+ Afrobeat:'gm_electric_guitar_clean gm_drawbar_organ conga agogo',
+ 'Bossa nova':'steinway gm_vibraphone gm_electric_piano_1 conga',
+ Experimental:'gm_synth_bass_1 gm_pad_2_warm marimba agogo'
+}
+function extraVoice(slot,genre){
+ const extras=[genre==='Hip-hop'?'kick_hard':'kick_bap','tom_high',Sounds.defaultId({t:1},genre)==='sn_room'?'sn_fat':'sn_room','cowbell']
+ const key=[...highlights[genre].split(' '),...extras][extraSlots.indexOf(slot)]
+ const t=types.findIndex((_,i)=>Sounds.choices(i).includes(key))
+ return {t,sample:key}
+}
+function padVoice(tr,song=s){
+ const slot=slotOf(tr)
+ const custom=song.pads?.[slot]
+ if(custom)return {...tr,slot,t:custom.t,sample:custom.sample}
+ if(song.kit){
+   const sound=extraSlots.includes(slot)?extraVoice(slot,song.kit):{sample:Sounds.defaultId(tr,song.kit)}
+   return {...tr,...sound}
+ }
+ return tr
+}
+const voiceName=tr=>tr.sample==='synth'?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
+const trackName=tr=>voiceName(padVoice(tr))
 function padBank(){
- const used=new Set(s.tracks.map(tr=>Sounds.id(tr,s.genre)))
- const bank=[]
- for(const slot of [...primary,...Object.keys(extras).map(Number)]){
+ const bank=[],used=new Set()
+ for(const slot of [...primary,...extraSlots]){
    const i=s.tracks.findIndex(tr=>slotOf(tr)===slot)
-   const tr=i<0?track(padTypes[slot]):s.tracks[i]
-   if(i<0&&extras[slot]){
-     tr.slot=slot
-     tr.sample=[extras[slot],...Sounds.choices(tr.t)].find(id=>id!=='synth'&&!used.has(id))||extras[slot]
-   }else if(i<0&&s.kit)tr.sample=Sounds.defaultId(tr,s.kit)
-   if(i<0&&s.synthPads)tr.sample='synth'
+   let base=s.tracks[i]
+   if(!base){
+     if(extraSlots.includes(slot)){
+       const {t,sample}=extraVoice(slot,s.genre)
+       base={...track(t),slot,sample}
+     }else base=track(primary.indexOf(slot))
+     if(s.synthPads)base.sample='synth'
+   }
+   // Resolve clashes in the genre defaults before applying personal assignments.
+   const original=Sounds.id(base,s.genre)
+   if(i<0&&!s.kit&&original!=='synth'&&used.has(original)){
+     base.sample=Sounds.choices(base.t).find(k=>k!=='synth'&&!used.has(k))||original
+   }
+   used.add(Sounds.id(base,s.genre))
+   const tr=padVoice(base)
    const key=Sounds.id(tr,s.genre)
-   used.add(key)
-   bank[slot]={i,tr,key}
+   bank[slot]={i,tr,base,key}
  }
  return bank
 }
@@ -290,13 +355,13 @@ function flashPad(slot){
  }
 }
 function pad(slot){
- let {i,tr,key}=padBank()[slot]
+ let {i,tr,key,base}=padBank()[slot]
  flashPad(slot)
  hit(i,undefined,1,key,tr)
  if(!rec||last<0)return
  if(i<0){
    if(s.tracks.length>=16)return
-   i=appendTrack(tr)
+   i=appendTrack(base)
  }
  const length=part().bars.length*16
  const n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+length)%length
@@ -317,57 +382,95 @@ function togglePads(){
  const expanded=$('padRack').classList.toggle('expanded')
  const toggle=$('expandPads')
  toggle.setAttribute('aria-expanded',String(expanded))
- toggle.title=expanded?'Hide drum pads':'Show drum pads'
+ toggle.title=expanded?'Hide pads':'Show pads'
  toggle.setAttribute('aria-label',toggle.title)
  toggle.textContent=expanded?'▲':'▼'
 }
+function rememberPads(){
+ const {genre,kit,pads}=s
+ if(!kit&&!Object.keys(pads||{}).length)delete layouts[genre]
+ else layouts[genre]=structuredClone({kit,pads})
+ return saveLayouts()
+}
+function applyLayout(song){
+ const layout=layouts[song.genre]
+ if(!layout)return
+ if(layout.kit&&!song.synthPads){song.kit=layout.kit;song.pads={}}
+ if(layout.pads){
+   song.pads=structuredClone(layout.pads)
+   if(song.synthPads)for(const pad of Object.values(song.pads))pad.sample='synth'
+ }
+}
 function useKit(genre){
  change(()=>{
-   delete s.synthPads
    s.kit=genre
-   for(const tr of s.tracks)if(tr.slot===undefined)tr.sample=Sounds.defaultId(tr,genre)
+   s.pads??={}
  })
+ const saved=rememberPads()
  modal.close()
- toast(genre+' sounds · Undo to restore')
+ toast(saved?genre+' kit for '+s.genre+' · Custom pads kept':'Kit applied · Preferences unavailable')
+}
+function resetPads(){
+ change(()=>{
+   delete s.pads
+   delete s.kit
+ })
+ const saved=rememberPads()
+ modal.close()
+ toast(saved?s.genre+' defaults · Undo to restore':'Reset this song · Preferences unavailable')
 }
 function soundBrowser(index=sel){showPad(slotOf(s.tracks[index]))}
-function showPad(slot){
+function showPad(slot,family){
  const bank=padBank()
  const {tr,key:current}=bank[slot]
- const rows=[current,...Sounds.choices(tr.t).filter(key=>key!==current)].map(key=>{
-   const selected=current===key
+ const t=family??tr.t
+ const keys=Sounds.choices(t)
+ if(t===tr.t)keys.unshift(...keys.splice(keys.indexOf(current),1))
+ const rows=keys.map(key=>{
+   const selected=current===key&&t===tr.t
+   const label=key==='synth'?types[t]+' synth':Sounds.names[key]
    return `<div class="sound-choice ${selected?'selected':''}">
-   <strong>${Sounds.names[key]}</strong>
-   <button class="light" aria-label="Preview ${Sounds.names[key]}" onclick="previewSample(${slot},'${key}',this)">${icon('play')}Preview</button>
-   <button class="${selected?'light':'green'}" aria-label="Assign ${Sounds.names[key]}" onclick="assignSample(${slot},'${key}')" ${selected?'disabled':''}>${selected?'In use':'Use'}</button></div>`
+   <strong>${label}</strong>
+   <button class="light" aria-label="Preview ${label}" onclick="previewSample(${slot},'${key}',this,${t})">${icon('play')}Preview</button>
+   <button class="${selected?'light':'green'}" aria-label="Assign ${label}" onclick="assignSample(${slot},'${key}',${t})" ${selected?'disabled':''}>${selected?'In use':'Use'}</button></div>`
  }).join('')
- show('Pad sounds',`<div class="kit-picker"><label for="kit">Kit</label><select id="kit">${options(genres)}</select><button class="green" onclick="useKit($('kit').value)">Use kit</button></div>
- <label class="field">Pad<select aria-label="Pad" onchange="showPad(this.selectedIndex)">${bank.map(({key},i)=>'<option '+(i===slot?'selected':'')+'>'+ (i+1)+' · '+Sounds.names[key]+'</option>').join('')}</select></label>
- ${rows}<p class="sample-footer">${s.kit||s.genre} kit · ${types[tr.t]} · <a href="samples/credits.txt" target="_blank" rel="noopener">Sample credits</a></p>`)
+ show('Pad sounds',`<div class="pad-settings">
+ <label>Pad<select id="padChoice" onchange="showPad(this.selectedIndex)">${bank.map(({tr},i)=>'<option>'+ (i+1)+' · '+padKeys[i]+' · '+voiceName(tr)+'</option>').join('')}</select></label>
+ <label>Instrument<select id="padFamily" onchange="showPad(${slot},this.selectedIndex)">${options(families)}</select></label>
+ <small>Changes are remembered for ${s.genre} on this device.</small>
+ <div class="kit-picker"><label for="kit">Kit</label><select id="kit">${options(genres)}</select><button class="green" onclick="useKit($('kit').value)">Use kit</button></div>
+ <button class="light" id="resetPads" onclick="resetPads()">Reset to genre defaults</button>
+ </div>${rows}<p class="sample-footer"><a href="samples/credits.txt" target="_blank" rel="noopener">Sample credits</a></p>`)
+ $('padChoice').selectedIndex=slot
+ $('padFamily').selectedIndex=t
  $('kit').value=s.kit||s.genre
  modal.scrollTop=0
 }
-async function previewSample(slot,key,button){
+async function previewSample(slot,key,button,t){
  audio()
  const buffer=await Sounds.load(key)
  if(!modal.open||!button.isConnected)return
  if(!buffer&&key!=='synth')button.textContent='Synth fallback'
  const {i,tr}=padBank()[slot]
- hit(i,undefined,1,key,tr)
+ hit(i,undefined,1,key,{...tr,t})
 }
-function assignSample(slot,key){
- const {i,tr}=padBank()[slot]
+function assignSample(slot,key,t){
+ const {i,tr,base}=padBank()[slot]
+ t??=Sounds.choices(tr.t).includes(key)?tr.t:types.findIndex((_,i)=>Sounds.choices(i).includes(key))
+ if(t<0||!Sounds.choices(t).includes(key))return
  change(()=>{
-   sel=i<0?appendTrack(tr):i
-   s.tracks[sel].sample=key
+   sel=i<0?appendTrack(base):i
+   s.pads??={}
+   s.pads[slot]={t,sample:key}
  })
+ const saved=rememberPads()
  modal.close()
- toast('Pad '+(slot+1)+' · '+Sounds.names[key])
+ toast('Pad '+(slot+1)+' · '+voiceName(padVoice(base))+(saved?' · '+s.genre:' · Song only'))
 }
 function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads. New sounds get their own tracks. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i&&t.slot===undefined)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
-function add(i){change(()=>{const tr=track(i);if(s.synthPads)tr.sample='synth';else if(s.kit)tr.sample=Sounds.defaultId(tr,s.kit);sel=appendTrack(tr)});hit(sel);modal.close()}
-function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
+function add(i){change(()=>{sel=appendTrack(padBank()[primary[i]].base)});hit(sel);modal.close()}
+function mixer(){show('Mixer',s.tracks.map(tr=>padVoice(tr)).map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
 function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);modal.close()}
@@ -381,7 +484,7 @@ function randomize(example=false){
  Arrangement.unlink(s)
  if(example){
    for(const t of [0,1,2,3]){
-     if(!s.tracks.some(tr=>tr.t===t&&tr.slot===undefined))appendTrack(track(t))
+     if(!s.tracks.some(tr=>tr.t===t&&tr.slot===undefined))appendTrack(padBank()[primary[t]].base)
    }
  }
  part().bars[bar]=s.tracks.map(({t,slot})=>example?starterRow(slot===undefined?t:-1):range(16).map(j=>{
@@ -442,7 +545,8 @@ function scoreCode(song,formatted=false){
    sections.set(key,{bars,label,id:'s_'+label.toLowerCase().replace(/[^a-z0-9]+/g,'_')})
  }
  const scales={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],chromatic:range(12)}
- const lanes=song.tracks.flatMap((tr,i)=>{
+ const lanes=song.tracks.flatMap((lane,i)=>{
+   const tr=padVoice(lane,song)
    if(tr.m||(solo&&!tr.solo))return []
    const {t}=tr,pitch=t===3||t===6,key=Sounds.id(tr,song.genre)
    const notes=new Set()
@@ -805,6 +909,7 @@ function loadArrangement(song,resume){
     song.synthPads=true
     for(const tr of song.tracks)tr.sample='synth'
   }
+  applyLayout(song)
   if(!song.preset)song.backdrop??=nextBackdrop(song.genre)
   arrange(()=>{
     s=song

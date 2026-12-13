@@ -71,12 +71,12 @@ const Sounds=(()=>{
     pending.set(key,request)
     return request
   }
-  function warm(song){
-    for(const tr of song.tracks)load(id(tr,song.genre))
+  function warm(tracks,genre){
+    for(const tr of tracks)load(id(tr,genre))
   }
-  function ready(song){
+  function ready(tracks,genre){
     if(typeof OfflineAudioContext==='undefined')return null
-    const keys=song.tracks.map(tr=>id(tr,song.genre))
+    const keys=tracks.map(tr=>id(tr,genre))
     const missing=keys.filter(key=>key!=='synth'&&!buffers.has(key))
     return missing.length?Promise.all(missing.map(load)):null
   }

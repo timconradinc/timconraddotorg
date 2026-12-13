@@ -197,22 +197,35 @@ const Arrangement = (() => {
       })
     })
   }
+  function validPads(pads){
+    return pads&&typeof pads==='object'&&!Array.isArray(pads)&&Object.entries(pads).every(([slot,p])=>
+      /^(?:[0-9]|1[0-5])$/.test(slot)&&p&&Number.isInteger(p.t)&&p.t>=0&&p.t<8&&Sounds.choices(p.t).includes(p.sample))
+  }
   function validate(o){
     const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
     const check=v=>{if(!v)throw Error('Invalid studio project')}
     check(int(o.id,1,1e8)&&typeof o.name==='string'&&genres.includes(o.genre)&&int(o.bpm,45,220))
     if(o.backdrop!==undefined)check(int(o.backdrop,0,1))
     if(o.synthPads!==undefined)check(typeof o.synthPads==='boolean')
+    if(o.pads!==undefined)check(validPads(o.pads))
     if(o.kit!==undefined)check(genres.includes(o.kit))
     check(Array.isArray(o.tracks)&&int(o.tracks.length,4,16)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
     const slots=new Set()
     for(const tr of o.tracks){
-      if(tr.slot!==undefined)check(Number.isInteger(tr.slot)&&(
-        ({0:0,1:1,2:2,3:7,12:4,13:5,14:1,15:7})[tr.slot]===tr.t||
-        (tr.t===6&&[3,15].includes(tr.slot))))
+      if(tr.slot!==undefined)check([0,1,2,3,12,13,14,15].includes(tr.slot))
       const lane=tr.slot===undefined?'track'+tr.t:tr.slot
       check(!slots.has(lane))
       slots.add(lane)
+    }
+    // Legacy kits saved individual sound choices directly on tracks.
+    if(o.kit&&!o.pads){
+      o.pads={}
+      for(const tr of o.tracks){
+        if(Sounds.choices(tr.t).includes(tr.sample)&&
+          (tr.slot!==undefined||tr.sample!==Sounds.defaultId(tr,o.kit))){
+          o.pads[slotOf(tr)]={t:tr.t,sample:tr.sample}
+        }
+      }
     }
     if(!o.order)single(o,o.section,o.bars)
     check(Array.isArray(o.order)&&o.order.length&&int(o.cursor,0,o.order.length-1))
@@ -224,5 +237,5 @@ const Arrangement = (() => {
     }
     return o
   }
-  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,lengths,template,vary,validate}
+  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,lengths,template,vary,validPads,validate}
 })()
