@@ -133,17 +133,19 @@ const Sounds=(()=>{
     source.stop(start+env.end+.003)
     return source
   }
-  function exportId(tr,genre,files){
+  function exportId(tr,genre,files,alias){
     const key=id(tr,genre)
     if(key==='synth')return null
-    const name='studio_'+key
+    const name='studio_'+alias
     const note={36:'C2',59:'B3',60:'C4'}[roots[key]]
     files[name]=note?{[note]:key+'.wav'}:key+'.wav'
     return name
   }
   function prelude(files){
     if(!Object.keys(files).length)return ''
-    return "samples("+JSON.stringify(files,null,2)+", 'https://raw.githubusercontent.com/timconradinc/strudel-studio/main/web/dist/samples/')\n\n"
+    // Strudel parses double-quoted strings as patterns, including object keys.
+    const entries=Object.entries(files).map(([name,file])=>"  "+name+": "+JSON.stringify(file).replaceAll('"',"'"))
+    return "samples({\n"+entries.join(",\n")+"\n}"+", 'https://raw.githubusercontent.com/timconradinc/strudel-studio/main/web/dist/samples/')\n\n"
   }
   return {names,choices,id,defaultId,load,warm,ready,envelope,shape,play,output,exportId,prelude}
 })()

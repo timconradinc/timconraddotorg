@@ -427,37 +427,91 @@ function classicalPreset(index){
   loadArrangement(song,true)
   toast(song.name+' · Undo to restore')
 }
-// Use the same bar order and tokens for the player display and Strudel export.
+// A section is one reusable stack. A lane only needs the bars before it cycles.
 function scoreCode(song,formatted=false){
  const files={},solo=song.tracks.some(tr=>tr.solo)
+ const span=(cls,text)=>formatted?'<span class="'+cls+'">'+esc(text)+'</span>':text
+ const fn=name=>span('fn',name)
+ const comment=text=>span('comment','// '+text)
+ const sections=new Map(),counts={}
+ for(const {key} of song.order){
+   if(sections.has(key))continue
+   const {role,bars}=song.patterns[key]
+   const number=counts[role]=(counts[role]||0)+1
+   const label=role+(number>1?' '+number:'')
+   sections.set(key,{bars,label,id:'s_'+label.toLowerCase().replace(/[^a-z0-9]+/g,'_')})
+ }
+ const scales={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],chromatic:range(12)}
  const lanes=song.tracks.flatMap((tr,i)=>{
    if(tr.m||(solo&&!tr.solo))return []
-   const t=tr.t,pitch=t===3||t===6
-   const sample=Sounds.exportId(tr,song.genre,files)||['bd','sd','hh','triangle','cp','lt','triangle','cb'][t]
-   return [{i,pitch,base:t===3?36:60,sample,color:colors[t]}]
+   const {t}=tr,pitch=t===3||t===6,key=Sounds.id(tr,song.genre)
+   const notes=new Set()
+   for(const {bars} of sections.values())for(const rows of bars)
+     for(const value of rows[i])if(value)notes.add((value-1)%12)
+   if(!notes.size)return []
+   const scale=Object.keys(scales).find(name=>[...notes].every(n=>scales[name].includes(n)))
+   const degrees=scales[scale]
+   const degree=value=>degrees.indexOf((value-1)%12)+degrees.length*Math.floor((value-1)/12)
+   const drum=['bd','sd','hh','','cp','lt','','cb'][t]
+   const alias=drum+(tr.slot===undefined?'':tr.slot+1)
+   const sample=Sounds.exportId(tr,song.genre,files,pitch?key:alias)
+   const label=key==='synth'?types[t]:t===6?Sounds.names[key]:types[t]+' · '+Sounds.names[key]
+   const suffix=pitch?'.'+fn('scale')+'("C'+(t===3?2:4)+':'+scale+'").'+fn('s')+'("'+span('sound',sample||'triangle')+'")'
+     :sample?'.'+fn('bank')+'("studio")':''
+   const release=Number(((t===3?.18:.32)*(.4+tr.k[2]/70)).toFixed(2))
+   const effects=pitch?'.'+fn('release')+'('+release+').'+fn('room')+'('+(t===3?.08:.24)+')':''
+   const gain=Number((tr.v/100*(.3+tr.k[1]/100)).toFixed(2))
+   return [{i,t,pitch,label,token:value=>pitch?String(degree(value)):sample?alias:drum,
+     suffix:suffix+effects+'.'+fn('gain')+'('+gain+')'}]
  })
- const span=(cls,text)=>formatted?'<span class="'+cls+'">'+esc(text)+'</span>':text
- const blocks=[],total=Arrangement.total(song)
- song.order.forEach(({key,times},index)=>{
-   const {bars,role}=song.patterns[key]
-   for(let pass=0;pass<times;pass++)bars.forEach((rows,b)=>{
-     const comment='// '+(index+1)+' · '+role+' · Bar '+(b+1)+'/'+bars.length+(times>1?' · Repeat '+(pass+1)+'/'+times:'')
-     const lines=lanes.map(({i,pitch,base,sample,color},lane)=>{
-       const tokens=rows[i].map((value,j)=>{
-         const token=value?(pitch?String(base+value-1):'0'):'~'
-         return formatted?'<i data-tick="'+j+'" class="'+(value?'note':'rest')+'">'+token+'</i>':token
-       }).join(' ')
-       const pattern=formatted?'<span class="events">'+tokens+'</span>':tokens
-       const call=span('fn',pitch?'note':'n')+'("'+pattern+'")'
-       const suffix='.'+span('fn','s')+'("'+span('sound',sample)+'")'+(lane<lanes.length-1?',':'')
-       return formatted?'<span class="lane" style="--voice:'+color+'">'+call+'<span class="suffix">'+suffix+'</span></span>':call+suffix
-     })
-     const body=lines.length?span('fn','stack')+'(\n    '+lines.join('\n    ')+'\n  )':'silence'
-     const block='  '+span('comment',comment)+'\n  '+body+(blocks.length<total-1?',':'')
-     blocks.push(formatted?'<span class="code-bar">'+block+'</span>':block)
+ function line({i,t,pitch,label,token,suffix},bars){
+   const rows=bars.map(b=>b[i])
+   if(!rows.some(row=>row.some(Boolean)))return []
+   const period=rows.findIndex((_,j)=>rows.length%(j+1)===0&&rows.every((row,b)=>row.every((v,k)=>v===rows[b%(j+1)][k])))+1
+   const cycle=rows.slice(0,period)
+   // Coarsen the drum grid only when every attack still lands on its original step.
+   const stride=pitch?1:[4,2,1].find(d=>cycle.every(row=>row.every((v,j)=>!v||j%d===0)))
+   const runs=[]
+   for(const row of cycle){
+     const prev=runs.at(-1)
+     if(prev&&row.every((v,i)=>v===prev.row[i]))prev.count++
+     else runs.push({row,count:1})
+   }
+   const patterns=runs.map(({row,count})=>{
+     let hold=0
+     const tokens=[]
+     for(let j=0;j<16;j+=stride){
+       const value=row[j]
+       const text=value?token(value):hold?'_':'~'
+       if(value&&pitch)hold=t===3?3:7
+       else if(hold)hold--
+       const sep=j===0?'':j%4===0&&stride<4?'  ':' '
+       tokens.push(sep+(formatted?'<i data-tick="'+j+'" class="'+(text==='~'?'rest':'note')+'">'+text+'</i>':text))
+     }
+     const body=tokens.join('')
+     const events=formatted?'<span class="events" data-count="'+count+'">'+body+'</span>':body
+     return period===1?events:'['+events+']'+(count>1?'!'+count:'')
    })
+   const pattern=period===1?patterns[0]:(formatted?'&lt;':'<')+patterns.join(' ')+(formatted?'&gt;':'>')
+   const call=fn(pitch?'n':'s')+'("'+pattern+'")'
+   const code=formatted?'<span class="lane" data-stride="'+stride+'" data-period="'+period+'" style="--voice:'+colors[t]+'">'+call+'<span class="suffix">'+suffix+'</span></span>':call+suffix
+   return ['  '+comment(label)+'\n  '+code]
+ }
+ const blocks=[]
+ for(const [key,{bars,label,id}] of sections){
+   const lines=lanes.flatMap(lane=>line(lane,bars))
+   const body=lines.length?fn('stack')+'(\n'+lines.join(',\n\n')+'\n)':'silence'
+   const block=comment(label+' · '+bars.length+(bars.length===1?' bar':' bars'))+'\nconst '+id+' = '+body
+   blocks.push(formatted?'<span class="code-bar" data-section="'+key+'">'+block+'</span>':block)
+ }
+ const order=song.order.map(({key,times},index)=>{
+   const {bars,label,id}=sections.get(key)
+   return '  ['+bars.length*times+', '+id+']'+(index===song.order.length-1?'':',')+'  '+comment(label)
  })
- return span('setup',Sounds.prelude(files))+span('fn','setcpm')+'('+song.bpm+' / 4)\n'+span('fn','cat')+'(\n'+blocks.join('\n')+'\n)'
+ const title=song.name.replace(/[\r\n\u2028\u2029]+/g,' ')
+ return comment(title+' · '+song.genre+' · Strudel Studio')+'\n'+fn('setcpm')+'('+song.bpm+' / 4)\n\n'+
+   span('setup',Sounds.prelude(files))+blocks.join('\n\n')+'\n\n'+
+   comment('Song: '+song.order.map(({key})=>sections.get(key).label).join(' → '))+'\n'+fn('arrange')+'(\n'+order.join('\n')+'\n)'
 }
 let showingCode=false,codeBar=null
 function codeView(enabled=true){
@@ -494,7 +548,7 @@ function followCode(n,repeat){
  if(!showingCode)return
  const current=absoluteBar(s,s.cursor,repeat,bar)
  const panel=$('score')
- const block=panel.getElementsByClassName('code-bar')[current]
+ const block=panel.querySelector('[data-section="'+s.order[s.cursor].key+'"]')
  if(!block)return
  if(block!==codeBar){
    codeBar?.querySelectorAll('.pulse').forEach(node=>node.classList.remove('pulse'))
@@ -504,12 +558,24 @@ function followCode(n,repeat){
    alignCode()
  }
  block.querySelectorAll('.pulse').forEach(node=>node.classList.remove('pulse'))
- if(playing&&n>=0)block.querySelectorAll('[data-tick="'+(n%16)+'"]').forEach(node=>node.classList.add('pulse'))
+ if(playing&&n>=0)for(const lane of block.querySelectorAll('.lane')){
+   const cycles=lane.querySelectorAll('.events')
+   const tick=n%16
+   const step=tick-tick%Number(lane.dataset.stride)
+   let offset=bar%Number(lane.dataset.period)
+   for(const cycle of cycles){
+     offset-=Number(cycle.dataset.count)
+     if(offset<0){
+       cycle.querySelector('[data-tick="'+step+'"]').classList.add('pulse')
+       break
+     }
+   }
+ }
  const info=part().role+' · '+(current+1)+' / '+Arrangement.total(s)
  if($('scorePosition').textContent!==info)$('scorePosition').textContent=info
 }
 function exportCode(){
- show('Export Strudel code','<p>Full song with sample references. Mixer and synth settings stay local.</p><textarea readonly id="source">'+esc(scoreCode(s))+'</textarea>'+btn('Copy code','copyCode()')+btn('Download .strudel','downloadCode()'))
+ show('Export Strudel code','<p>Each section is defined once. Edit the bar counts in arrange() to change the song. Track gain and melodic releases are included.</p><textarea readonly id="source">'+esc(scoreCode(s))+'</textarea>'+btn('Copy code','copyCode()')+btn('Download .strudel','downloadCode()'))
 }
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
