@@ -46,7 +46,7 @@ function liveMode(){
  $('live').setAttribute('aria-pressed',String(live))
  $('live').textContent=live?'Studio':'Live'
  $('live').title=live?'Return to the editor':'Show the performance view'
- if(!$('arrangeTools').hidden)toggleArrangement()
+ if(live)switchView('studio')
  window.scrollTo(0,0)
 }
 const genreArt={
@@ -624,17 +624,20 @@ function scoreCode(song,formatted=false){
    span('setup',Sounds.prelude(files))+blocks.join('\n\n')+'\n\n'+
    comment('Song: '+song.order.map(({key})=>sections.get(key).label).join(' → '))+'\n'+fn('arrange')+'(\n'+order.join('\n')+'\n)'
 }
-let showingCode=false,codeBar=null
-function codeView(enabled=true){
- showingCode=enabled
- $('studio').classList.toggle('coding',enabled)
- for(const id of ['studioTab','codeTab']){
-   const active=enabled===(id==='codeTab')
-   $(id).classList.toggle('active',active)
-   $(id).setAttribute('aria-pressed',String(active))
+let showingCode=false,codeBar=null,editingOrder=false,arranging=false
+function switchView(view){
+ const studio=$('studio')
+ showingCode=view==='code'
+ studio.classList.toggle('coding',showingCode)
+ arranging=view==='arrangement'
+ studio.classList.toggle('arranging',arranging)
+ for(const name of ['studio','arrangement','code']){
+   const tab=$(name+'Tab')
+   tab.classList.toggle('active',name===view)
+   tab.setAttribute('aria-pressed',String(name===view))
  }
  $('toast').hidden=true
- if(enabled)renderCode()
+ if(showingCode)renderCode()
  else{$('score').textContent='';codeBar=null}
  window.scrollTo(0,0)
 }
@@ -716,6 +719,7 @@ function updateLocation(n,repeat){
 
   const progress=playing&&n>=0?(repeat*p.bars.length*16+n+1)/(entry.times*p.bars.length*16):0
   $('timeline').children?.[i]?.style.setProperty('--progress',100*progress+'%')
+  if(arranging)$('orderList').children?.[i]?.style.setProperty('--progress',100*progress+'%')
 }
 function sectionAction(i,role){
   return (i===s.cursor?'Stop and edit ':'Play from ')+role+' · position '+(i+1)
@@ -737,27 +741,83 @@ function drawTimeline(){
 }
 function drawOrder(){
   drawTimeline()
-  const total=Arrangement.total(s),uses=Arrangement.uses(s)
-  $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+Math.round(total*240/s.bpm)+'s'
-  $('sharing').textContent=uses>1?'Linked · edits affect '+uses+' positions':'Independent'
+  const total=Arrangement.total(s)
+  const seconds=Math.round(total*240/s.bpm)
+  const duration=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+  $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+duration
+  drawSongOrder(total,duration)
   $('jump').textContent=playing?'Stop & edit':'Go to editor'
   updateLocation(last,heardPass)
 }
-function toggleArrangement(){
-  const tools=$('arrangeTools')
-  tools.hidden=!tools.hidden
-  $('arrangeToggle').setAttribute('aria-expanded',String(!tools.hidden))
-  $('timeline').lastMarkup=null
-  drawTimeline()
-  icons()
+function orderControls(i){
+ const uses=Arrangement.uses(s,i)
+ const action=(name,click,disabled=false)=>'<button class="light" onclick="'+click+'" '+(disabled?'disabled':'')+'>'+name+'</button>'
+ return `<div class="order-details">
+   <div class="section-fields">
+     <label>Section<select id="orderRole" onchange="change(()=>Arrangement.pattern(s).role=this.value)">${Arrangement.roles.map(role=>'<option '+(role===part().role?'selected':'')+'>'+role+'</option>').join('')}</select></label>
+     <label>Repeats<select id="orderRepeat" onchange="arrange(()=>s.order[s.cursor].times=Number(this.value))">${range(16).map(n=>'<option '+(s.order[i].times===n+1?'selected':'')+'>'+(n+1)+'</option>').join('')}</select></label>
+     <button class="green" onclick="selectPart(s.cursor)">Edit notes</button>
+   </div>
+   <div class="section-actions">
+     ${action('↑ Earlier','arrange(()=>Arrangement.move(s,-1))',!i)}
+     ${action('↓ Later','arrange(()=>Arrangement.move(s,1))',i===s.order.length-1)}
+     ${action('Clone',"insertPart('clone')")}
+     ${action('Link',"insertPart('link')")}
+     ${action('Vary section','variationMenu()')}
+     ${action('Remove','arrange(()=>Arrangement.remove(s))',s.order.length===1)}
+   </div>
+   <div class="link-note">${uses>1?'<small>Linked to '+s.order.map((item,j)=>item.key===s.order[i].key&&i!==j?'#'+(j+1):'').filter(Boolean).join(', ')+'. Edits affect all copies.</small>'+action('Unlink','arrange(()=>Arrangement.unlink(s))'):'<small>Clone makes an independent copy. Link shares notes and the section name.</small>'}</div>
+ </div>`
+}
+function drawSongOrder(total,duration){
+ $('orderTitle').textContent=s.name+' · '+s.genre
+ $('orderInfo').textContent=s.order.length+(s.order.length===1?' section':' sections')+' · '+total+' bars · '+duration
+ $('orderUndo').disabled=!undo.length
+ $('orderRedo').disabled=!redo.length
+ let first=1
+ const counts=new Map()
+ for(const item of s.order)counts.set(item.key,(counts.get(item.key)||0)+1)
+ const longest=s.order.reduce((max,e)=>Math.max(max,s.patterns[e.key].bars.length*e.times),1)
+ const markup=s.order.map(({key,times},i)=>{
+   const {role,bars}=s.patterns[key],length=bars.length*times
+   const active=i===s.cursor,running=active&&playing,opened=active&&editingOrder&&!playing
+   const start=first
+   first+=length
+   const position=length===1?'Bar '+start:'Bars '+start+'–'+(first-1)
+   const size=bars.length+(bars.length===1?' bar':' bars')+(times>1?' × '+times:'')
+   return `<div class="order-row" aria-current="${active}">
+    <div class="order-summary">
+     <button class="preview-section" aria-label="${running?'Stop':'Play'} ${role} ${i+1}" onclick="previewSection(${i})">${icon(running?'square':'play')}</button>
+     <button class="section-name" aria-expanded="${opened}" onclick="editOrder(${i})"><span>${String(i+1).padStart(2,'0')}</span><b>${role}</b>${counts.get(key)>1?icon('link'):''}<small>${position}</small></button>
+     <div class="bar-strip" aria-hidden="true"><div style="width:${100*length/longest}%;--tile:${100/Math.min(length,32)}%"></div></div>
+     <span class="section-size">${size}</span>
+     <button class="light edit-section" aria-expanded="${opened}" onclick="editOrder(${i})">${opened?'Done':'Edit'}</button>
+    </div>${opened?orderControls(i):''}
+   </div>`
+ }).join('')
+ const list=$('orderList')
+ if(list.lastMarkup!==markup){list.innerHTML=markup;list.lastMarkup=markup}
+}
+function previewSection(i){
+ if(playing&&i===s.cursor){stopSong();return}
+ editingOrder=false
+ stopSong()
+ s.cursor=playIndex=i
+ save()
+ toggle()
+}
+function editOrder(i){
+ const close=i===s.cursor&&editingOrder&&!playing
+ stopSong()
+ editingOrder=!close
+ s.cursor=playIndex=i
+ draw();save()
+ if(editingOrder)$('orderList').children?.[i]?.scrollIntoView({block:'nearest'})
 }
 function fromStart(){stopSong();loopPart=false;$('loopMode').value='Song';s.cursor=0;toggle()}
 function jumpToSection(i){
   if(i===s.cursor)return selectPart(i)
-  stopSong()
-  s.cursor=playIndex=i
-  save()
-  toggle()
+  previewSection(i)
 }
 function selectPart(i){
   const keep=i===s.cursor
@@ -771,11 +831,12 @@ function selectPart(i){
   $('state').textContent='Editing '+part().role
   draw();save()
   if(live)liveMode()
+  if(showingCode||arranging)switchView('studio')
   const editor=$('editor')
   if(editor.getBoundingClientRect){
     const panel=document.querySelector('.performance')
     const pinned=getComputedStyle(panel).position==='sticky'?panel.offsetHeight:0
-    const y=editor.getBoundingClientRect().top-pinned-8
+    const y=editor.getBoundingClientRect().top-pinned-$('nowPlaying').offsetHeight-8
     window.scrollBy({top:y,behavior:'instant'})
   }
 }
@@ -785,7 +846,9 @@ function arrange(fn){
   modal.close()
 }
 function insertPart(mode,role,source=s.cursor){
+  editingOrder=true
   arrange(()=>Arrangement.insert(s,mode,role,source))
+  $('orderList').children?.[s.cursor]?.scrollIntoView({block:'nearest'})
   toast(mode==='link'?'Linked · edits are shared':mode==='clone'?'Independent clone added':'Empty segment added')
 }
 function newSegment(){
@@ -808,19 +871,6 @@ function varyPart(kind){
   const target=bar
   arrange(()=>{Arrangement.vary(s,kind);bar=target;step=bar*16})
   toast(part().role+' updated · '+s.genre+' · Undo to restore')
-}
-function managePart(){
-  if(playing)selectPart(s.cursor)
-  pass=heardPass=0
-  const i=s.cursor, entry=s.order[i]
-  show('Edit '+part().role,`<label class="field">Repeat count<select onchange="change(()=>s.order[s.cursor].times=Number(this.value))">${range(16).map(j=>'<option '+(entry.times===j+1?'selected':'')+'>'+(j+1)+'</option>').join('')}</select></label>
-  <p class="sub">Repeat counts belong to this position. Linked positions share the same music and section name.</p>
-  <div class="actions">
-  ${i?btn('Move earlier','arrange(()=>Arrangement.move(s,-1))'):''}
-  ${i<s.order.length-1?btn('Move later','arrange(()=>Arrangement.move(s,1))'):''}
-  ${Arrangement.uses(s)>1?btn('Make independent','arrange(()=>Arrangement.unlink(s))'):''}
-  ${s.order.length>1?btn('Remove segment','arrange(()=>Arrangement.remove(s))'):''}
-  </div>`)
 }
 const sampleSwitch=$('useSamples')
 sampleSwitch.checked=true
@@ -948,4 +998,16 @@ function useForm(playable){
   toast('New song · '+song.name+' · '+type)
 }
 
+if(typeof ResizeObserver!=='undefined'){
+ const syncLayout=()=>{
+   const transport=$('transportPanel')
+   const top=getComputedStyle(transport).position==='sticky'?transport.offsetHeight:0
+   $('studio').style.setProperty('--pinned',top+'px')
+   document.documentElement.style.scrollPaddingTop=(top+$('nowPlaying').offsetHeight+8)+'px'
+ }
+ const layout=new ResizeObserver(syncLayout)
+ window.addEventListener('resize',syncLayout)
+ layout.observe($('transportPanel'))
+ layout.observe($('nowPlaying'))
+}
 draw();save()

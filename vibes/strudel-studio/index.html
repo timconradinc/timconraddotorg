@@ -18,15 +18,11 @@ dialog{width:min(560px,94%);border:none;border-radius:18px;color:var(--ink);back
 @media(max-width:510px){.transport{gap:11px}.beats{margin:0}.transport .time{order:4}.panel{padding:13px}.knob{scale:.87}.tools{gap:2px}.panel h2{font-size:18px}.title select{max-width:110px;margin-left:auto}.wave{width:25%}.extras .row{gap:6px}.pad{font-size:13px}.title h1{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:510px){.top .tools{flex-wrap:wrap;justify-content:flex-end}.top .tools button.light,.top .tools button.green{padding:0 8px;gap:4px}}
 
-.arrange-head,.arrange-foot{flex-wrap:wrap;gap:8px}
-.arrange-foot{font-size:14px}
-.arrange-foot button,.arrange-foot select{height:32px}
 .form-preview{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
 .form-preview span{background:var(--well);font-size:14px;padding:8px;border-radius:7px}
 dialog .actions{display:flex;flex-wrap:wrap;gap:6px}
 dialog .actions button{margin:0}
 dialog .field{display:flex;align-items:center;justify-content:space-between;gap:10px}
-@media(max-width:700px){.arrange-head h2{width:100%}.arrange-head .end{margin-left:0}.arrange-head small{order:4}.arrange-foot small{order:5;width:100%}.arrangement button{padding-inline:9px}.arrange-foot label{margin:0}.arrange-foot{gap:5px}}
 
 .performance{position:sticky;top:0;z-index:5;padding:6px 0;background:var(--bg)}
 .pad-rack h2{font-size:16px}
@@ -52,7 +48,6 @@ html{scroll-padding-top:125px}
 #where{font-weight:700}
 #measure{font:12px Mono;color:var(--sub)}
 #jump{margin-left:auto;color:var(--sub);font-size:13px}
-.arrangement .arrange-foot{margin-top:12px}
 .variation{display:block;width:100%;text-align:left;height:auto;white-space:normal;padding:11px 14px;margin:6px 0}
 .variation small{display:block;margin-top:4px}
 html{scroll-padding-top:318px}
@@ -131,25 +126,17 @@ html{scroll-padding-top:185px}
 .arrangement{margin-top:7px}
 .arrange-top{gap:8px;background:var(--paper);border-radius:9px;padding:3px 8px 3px 3px}
 .arrange-top #location{flex:1;min-width:0;width:auto}
-#arrangeToggle{height:32px;gap:4px}
-#arrangeToggle[aria-expanded=true] svg{transform:rotate(180deg)}
-#arrangeTools{margin-top:5px;background:var(--paper);padding:10px;border-radius:12px;max-height:23vh;overflow:auto}
-#arrangeTools .arrange-head{justify-content:flex-start}
-#arrangeTools .arrange-head .end{margin-left:0}
 #timeline small{display:none}
-.arrangement:has(#arrangeToggle[aria-expanded=true]) #timeline small{display:inline;font-size:11px;color:inherit}
 #timeline svg{width:13px;height:13px}
 .kit-picker{display:flex;gap:6px;align-items:center;margin:10px 0 15px}
 .kit-picker select{min-width:0;flex:1}
 dialog .kit-picker button{margin:0}
 @media(max-width:700px){
 #lengthInfo{display:none}
-#arrangeToggle{padding:0 6px;font-size:13px}
 .arrange-top{gap:2px;padding-right:2px}
 .arrange-top #location{gap:1px 6px;padding:4px 6px;white-space:normal;text-align:left}
 #timeline svg{display:none}
 }
-@media(max-height:530px){.performance:has(#arrangeToggle[aria-expanded=true]){position:static}}
 
 #padRack{margin:5px 0 12px;padding:12px 16px}
 #padRack>.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -214,31 +201,38 @@ dialog select,dialog input{font-size:16px}
 .trackname .voice{min-width:0;white-space:normal;line-height:1.05}
 .trackname .ms{flex-shrink:0}
 }
-</style><link rel="stylesheet" href="coast.css?v=e4b582b32ee8"></head>
-<body><main id="studio" class="wrap"><div class="performance"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
+</style><link rel="stylesheet" href="coast.css?v=24f7ec2b8422"></head>
+<body><main id="studio" class="wrap"><div class="performance" id="transportPanel"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>
 <div class="row"><button id="click" onclick="change(()=>s.click=!s.click)"></button><div class="beats"><i></i><i></i><i></i><i></i></div></div><canvas class="scope" id="scope" width="420" height="84"></canvas><label class="row volume"><i data-lucide="volume-2"></i><input type="range" value="72" aria-label="Master volume" oninput="volume=this.value/100"></label><button id="live" title="Show the performance view" aria-pressed="false" onclick="liveMode()">Live</button></div>
-<section class="arrangement" aria-label="Song arrangement">
-<div class="arrange-top row"><button class="light" id="arrangeToggle" aria-controls="arrangeTools" aria-expanded="false" onclick="toggleArrangement()">Arrangement <i data-lucide="chevron-down"></i></button>
-<button id="location" aria-label="Edit current section" onclick="selectPart(s.cursor)" title="Stop here and edit this bar"><span id="where" aria-live="polite"></span><span id="measure"></span><span id="jump"></span></button><small id="lengthInfo"></small></div>
-<div id="timeline" role="group" aria-label="Play from section"></div>
-<div id="arrangeTools" hidden><div class="row arrange-head"><button class="light end" onclick="templates()"><i data-lucide="layout-template"></i>Song templates</button>
-<button class="green" onclick="newSegment()"><i data-lucide="plus"></i>New segment</button></div><div class="row arrange-foot">
-<button class="light" onclick="insertPart('clone')" title="Add an independent copy of this segment"><i data-lucide="copy"></i>Clone</button>
-<button class="light" onclick="insertPart('link')" title="Repeat this segment with shared edits"><i data-lucide="link"></i>Link</button>
-<button class="light" onclick="managePart()" id="manage">Edit</button><button class="light" onclick="variationMenu()"><i data-lucide="sliders-horizontal"></i>Vary section</button>
-<small id="sharing"></small>
-<button class="light end" onclick="fromStart()" aria-label="Play song from start" title="Play song from start"><i data-lucide="list-start"></i>From start</button><label class="row">Play<select id="loopMode" onchange="loopPart=this.value==='Segment'"><option>Song</option><option>Segment</option></select></label>
-</div></div>
-</section>
 </div>
 <header><div class="head row"><div class="horizon" aria-hidden="true"><img id="bannerArt" alt=""></div><div class="brand" role="img" aria-label="Strudel Studio"><strong>Strudel</strong>
 <svg class="script" viewBox="0 0 222 81" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
 <path d="M59 21C88 -6 8 14 18 31C23 39 71 42 55 53C30 72 -20 61 16 50M90 9Q46 68 76 53L97 37Q80 68 99 54L114 38Q92 71 125 49M69 31L110 26M143 39C134 29 110 61 129 56Q145 49 166 11Q118 83 164 41Q145 71 182 44M170 30l2 -3M194 37C181 31 164 63 182 56C202 47 198 30 187 41Q192 52 215 40M40 77Q111 61 200 67"/>
 </svg></div>
-<div class="on-air"><b id="liveName"></b><span id="liveGenre"></span></div><div class="utilities row"><nav><button id="studioTab" class="active" aria-pressed="true" onclick="codeView(false)"><i data-lucide="panels-top-left"></i>Studio</button><button id="codeTab" aria-pressed="false" onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
+<div class="on-air"><b id="liveName"></b><span id="liveGenre"></span></div><div class="utilities row"><nav aria-label="Workspace"><button id="studioTab" class="active" aria-pressed="true" onclick="switchView('studio')"><i data-lucide="panels-top-left"></i>Studio</button><button id="arrangementTab" aria-pressed="false" onclick="switchView('arrangement')"><i data-lucide="list-start"></i>Arrangement</button><button id="codeTab" aria-pressed="false" onclick="switchView('code')"><i data-lucide="code-xml"></i>Code</button></nav>
 <div class="tools"><span class="saved row" id="saved"></span><button class="solid" id="mobileFiles" onclick="files()">Files</button><button class="solid" id="codeExport" onclick="exportCode()"><i data-lucide="download"></i>Export</button></div></div></div></header>
+<section class="arrangement" id="nowPlaying" aria-label="Current section">
+<div class="arrange-top row">
+<button id="location" aria-describedby="where measure" aria-label="Edit current section" onclick="selectPart(s.cursor)" title="Stop here and edit this bar"><span id="where" aria-live="polite"></span><span id="measure"></span><span id="jump"></span></button><small id="lengthInfo"></small></div>
+<div id="timeline" role="group" aria-label="Play from section"></div>
+</section>
+<section id="arrangeTools" class="panel" aria-label="Arrangement">
+<div class="order-top">
+<div><h2 id="orderTitle">Song order</h2><small id="orderInfo"></small></div>
+<div class="order-actions">
+<button class="light" id="orderUndo" onclick="historyMove(0)" aria-label="Undo"><i data-lucide="undo-2"></i></button>
+<button class="light" id="orderRedo" onclick="historyMove(1)" aria-label="Redo"><i data-lucide="redo-2"></i></button>
+<button class="light" onclick="templates()"><i data-lucide="layout-template"></i>Templates</button>
+<button class="green" onclick="newSegment()"><i data-lucide="plus"></i>New segment</button>
+</div></div>
+<div class="order-play">
+<button class="light" onclick="fromStart()" aria-label="Play song from start"><i data-lucide="list-start"></i>From start</button>
+<label>Play<select id="loopMode" onchange="loopPart=this.value==='Segment'"><option>Song</option><option value="Segment">Loop section</option></select></label>
+</div>
+<div id="orderList"></div>
+</section>
 <section id="codePane" aria-label="Strudel code">
 <div class="score-head"><strong id="scoreTitle"></strong><span id="scorePosition"></span></div>
 <pre id="score" tabindex="0" aria-label="Generated Strudel code"></pre>
@@ -253,4 +247,4 @@ dialog select,dialog input{font-size:16px}
 <div id="grid" class="grid"></div><div class="row foot"><button class="add" onclick="addTrack()"><i data-lucide="plus"></i>Add instrument</button><button class="end icon" onclick="go(-1)" title="Previous bar"><i data-lucide="chevron-left"></i></button><span id="bar" class="bar"></span><button class="icon" onclick="go(1)" title="Next bar"><i data-lucide="chevron-right"></i></button><button class="icon" title="Clear current bar only" aria-label="Clear current bar only" onclick="clearBar()"><i data-lucide="eraser"></i></button><button title="Duplicate bar" class="light" onclick="extend(true)"><i data-lucide="copy"></i><span class="hideSmall">Duplicate bar</span></button><button class="light" title="Add empty bar" onclick="extend(false)"><i data-lucide="plus"></i>Add bar</button></div></section>
 
 <div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><button class="light" id="instrumentSample" onclick="soundBrowser(sel)"></button><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section></div></main>
-<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js?v=a620cfdf8e28"></script><script src="arrangement.js?v=99f81fb68a3e"></script><script src="sounds.js?v=514ac862ffe8"></script><script id="presetLibrary" src="classical.js?v=3b4a7f2154f1"></script><script src="studio.js?v=19c3585e1956"></script></body></html>
+<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js?v=a620cfdf8e28"></script><script src="arrangement.js?v=99f81fb68a3e"></script><script src="sounds.js?v=514ac862ffe8"></script><script id="presetLibrary" src="classical.js?v=3b4a7f2154f1"></script><script src="studio.js?v=f6c1b0d304b5"></script></body></html>
