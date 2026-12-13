@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040a05">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Street Hustle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" inert>
+  <header class="title-row">
+    <h1 id="game-title">STREET HUSTLE</h1>
+    <span class="sub" id="subtitle"></span>
+  </header>
+
+  <section class="box" id="status">
+    <div class="box-title">STATUS</div>
+    <div class="status-grid">
+      <div class="stat"><span class="k">Day</span><span class="v" id="st-day"></span></div>
+      <div class="stat"><span class="k">At</span><span class="v" id="st-location"></span></div>
+      <div class="stat"><span class="k">Cash</span><span class="v" id="st-cash"></span></div>
+      <div class="stat"><span class="k">Bank</span><span class="v" id="st-bank"></span></div>
+      <div class="stat" id="stat-debt"><span class="k">Debt</span><span class="v" id="st-debt"></span></div>
+      <div class="stat" id="stat-health"><span class="k">Health</span><span class="v" id="st-health"></span></div>
+      <div class="stat"><span class="k">Guns</span><span class="v" id="st-guns"></span></div>
+      <div class="stat"><span class="k">Coat</span><span class="v" id="st-coat"></span></div>
+    </div>
+  </section>
+
+  <div class="mid">
+    <section class="box" id="market">
+      <div class="box-title" id="market-title">MARKET</div>
+      <div class="row market head"><span>Item</span><span class="num">Price</span></div>
+      <div id="market-rows"></div>
+    </section>
+    <section class="box" id="coat">
+      <canvas id="coat-art" aria-hidden="true"></canvas>
+      <div class="box-inner">
+        <div class="box-title" id="coat-title">TRENCHCOAT</div>
+        <div class="row coat head"><span>Item</span><span class="num">Qty</span><span class="num">Avg paid</span></div>
+        <div id="coat-rows"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="box" id="messages">
+    <div class="box-title">MESSAGES</div>
+    <div id="log" aria-live="polite"></div>
+  </section>
+
+  <div id="prompt"></div>
+  <nav id="cmds"></nav>
+</div>
+
+<div id="overlay" hidden>
+  <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <canvas id="cop-art" aria-hidden="true"></canvas>
+    <div id="dialog-box"></div>
+  </div>
+</div>
+
+<div id="intro">
+  <canvas id="intro-art" aria-hidden="true"></canvas>
+  <div class="intro-content">
+    <div class="intro-spacer"></div>
+    <h2 class="intro-title" id="intro-title">STREET HUSTLE</h2>
+    <p class="intro-tag" id="intro-tag"></p>
+    <button id="start-btn" type="button" disabled>Loading…</button>
+    <div class="start-hint" id="start-hint"></div>
+    <div class="intro-box">
+      <div class="intro-head">HOW TO PLAY</div>
+      <ul id="intro-list"></ul>
+      <div class="intro-head controls-head">CONTROLS</div>
+      <div class="controls" id="controls"></div>
+    </div>
+    <div class="intro-spacer"></div>
+    <div class="settings-note" id="settings-note"></div>
+    <footer class="credit">Built by Godot and Claude &middot; now made of HTML</footer>
+  </div>
+</div>
+
+<pre id="self-test-result" hidden></pre>
+
+<script src="game.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

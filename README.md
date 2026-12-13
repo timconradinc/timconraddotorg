@@ -22,3 +22,13 @@ diff -qr ../strudel-studio/web/dist vibes/strudeo-studio
 ```
 
 Commit the updated files to main. Keep the relative script and font paths intact.
+
+## Updating Street Hustle
+
+Copy the six browser files from the [game repository](https://github.com/timconradinc/streethustle) into `vibes/streethustle/`. From this site root with the game checked out at ../streethustle/app, run
+
+```sh
+cp ../streethustle/app/{index.html,style.css,game.js,art.js,ui.js,settings.json} vibes/streethustle/
+```
+
+Open `/vibes/streethustle/?self-test` to check trading, travel and the status display before pushing.
