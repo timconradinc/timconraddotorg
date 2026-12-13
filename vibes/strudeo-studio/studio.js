@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id),icon=name=>'<i data-lucide="'+name+'"></i>',icons=()=>lucide.createIcons(),range=n=>Array.from({length:n},(_,i)=>i),options=a=>a.map(n=>'<option>'+n+'</option>').join(''),esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const names=['Betty','Walter','Mabel','Ruby','Frank','Irene','Ella','Arthur','Clara'],types=['Kick','Snare','Hi-hat','Bass','Clap','Tom','Synth','Bell'],symbols=['circle-dot','drum','disc-3','audio-waveform','hand','drum','piano','bell'],colors=['#0dd5a1','#ffc145','#ff9274','#80c5fa','#d6afff','#9cd978','#ffb1d7','#e4cc71'],genres=['Reggae','Rock','Country','Pop','Hip-hop','Funk','Jazz','Blues','Classical','House','Drum and bass','Ambient','Afrobeat','Bossa nova','Experimental'],empty=n=>range(n).map(()=>Array(16).fill(0)),pick=a=>a[Math.floor(Math.random()*a.length)]
-const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track),bars:[empty(4)]})
+const track=t=>({t,m:false,solo:false,v:80,k:[50,60,45]}),fresh=(id=1)=>Arrangement.single({id,name:pick(names),genre:'House',section:'Intro',bpm:120,click:false,tracks:range(4).map(track)},'Intro',[empty(4)])
 let s=fresh(),bar=0,sel=0,undo=[],redo=[],volume=.72,ctx,playing=false,rec=false,replace=false,step=0,next=0,timer,epoch=0,toastTimer
-try{if(localStorage.studioV1)s=JSON.parse(localStorage.studioV1)}catch{}
+try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
 try{if(localStorage.studioDark==='yes')document.body.classList.add('dark')}catch{}
 function theme(){localStorage.studioDark=document.body.classList.toggle('dark')?'yes':'no'}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
@@ -10,32 +10,33 @@ function save(){try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML
 function before(){undo.push(structuredClone(s));if(undo.length>80)undo.shift();redo=[]}
 function change(f){before();f();draw();save()}
 function historyMove(forward){let a=forward?redo:undo;if(!a.length)return;stopSong();(forward?undo:redo).push(s);s=a.pop();draw();save()}
-$('genre').innerHTML=options(genres);$('section').innerHTML=options(['Intro','Verse','Chorus','Bridge','Outro','Drop','Build'])
-for(let id of ['genre','section'])$(id).onchange=()=>change(()=>s[id]=$(id).value)
+$('genre').innerHTML=options(genres);$('section').innerHTML=options(Arrangement.roles)
+$('genre').onchange=()=>change(()=>s.genre=$('genre').value)
+$('section').onchange=()=>change(()=>part().role=$('section').value)
 $('voice').onchange=()=>{sel=$('voice').selectedIndex;instrument()}
 function tempo(n){change(()=>s.bpm=Math.min(220,Math.max(45,Math.round(+$('bpm').value+n)||120)))}
 function draw(){
- bar=Math.min(bar,s.bars.length-1);sel=Math.min(sel,s.tracks.length-1)
- $('song').textContent=s.id+' - '+s.name;for(let id of ['genre','section','bpm'])$(id).value=s[id]
+ bar=Math.min(bar,part().bars.length-1);sel=Math.min(sel,s.tracks.length-1)
+ $('song').textContent=s.id+' - '+s.name;$('genre').value=s.genre;$('bpm').value=s.bpm;$('section').value=part().role;drawOrder()
  $('click').innerHTML=icon('timer')+(s.click?'Click on':'Click off');$('click').title='Metronome click';$('click').classList.toggle('active',s.click)
- $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('bar').textContent=(bar+1)+' / '+s.bars.length
+ $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('bar').textContent=(bar+1)+' / '+part().bars.length
  $('play').innerHTML=icon(playing?'pause':'play')
  const groups=f=>range(4).map(g=>'<div class="group">'+range(4).map(j=>f(g*4+j)).join('')+'</div>').join('')
- $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${types[t]}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${types[t]} step ${j+1}" aria-pressed="${!!s.bars[bar][i][j]}" data-step="${j}" class="step ${s.bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
+ $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${types[t]}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${types[t]} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
  $('voice').innerHTML=options(s.tracks.map(a=>types[a.t]))
  $('pads').innerHTML=s.tracks.map(({t},i)=>`<button class="pad" style="--c:${colors[t]}" onpointerdown="pad(${i})" onclick="if(event.detail===0)pad(${i})"><small>${'ASDFGHJK'[i]}</small>${icon(symbols[t])}${types[t]}</button>`).join('')
  instrument();icons()
 }
 function choose(i){sel=i;instrument();hit(i)}
-function edit(i,j){let row=s.bars[bar][i];sel=i;change(()=>row[j]=row[j]?0:1);if(row[j]&&!playing)hit(i)}
-function extend(copy){let current=bar;stopSong();bar=current;change(()=>{s.bars.splice(bar+1,0,copy?structuredClone(s.bars[bar]):empty(s.tracks.length));bar++})}
+function edit(i,j){let row=part().bars[bar][i];sel=i;change(()=>row[j]=row[j]?0:1);if(row[j]&&!playing)hit(i)}
+function extend(copy){let current=bar;stopSong();bar=current;change(()=>{part().bars.splice(bar+1,0,copy?structuredClone(part().bars[bar]):empty(s.tracks.length));bar++})}
 function clearAll(){
   stopSong()
-  change(()=>{s.bars=[empty(s.tracks.length)]})
+  change(()=>Arrangement.single(s,'Intro',[empty(s.tracks.length)]))
   toast('All bars cleared · Undo to restore')
 }
-function clearBar(){change(()=>s.bars[bar]=empty(s.tracks.length))}
-function go(n){bar=(bar+n+s.bars.length)%s.bars.length;step=bar*16;draw()}
+function clearBar(){change(()=>part().bars[bar]=empty(s.tracks.length))}
+function go(n){if(rec)return;playIndex=s.cursor;bar=(bar+n+part().bars.length)%part().bars.length;step=bar*16;draw()}
 function wave(id,c,k){
  const canvas=$(id),g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;g.clearRect(0,0,w,h);g.fillStyle=c
  for(let x=0;x<w;x+=id==='scope'?6:4){let z=x/w,v=id==='scope'?(.15+.8*Math.sin(12*z)**4)*(.3+.7*Math.sin(x*8)**2):Math.exp(-z*2.7)*(.3+.7*Math.abs(Math.sin(x*k+.3)*Math.cos(z*14)))*Math.min(1,z*20);g.fillRect(x,h*(1-v)/2,2,Math.max(2,h*v))}
@@ -65,7 +66,8 @@ function hit(i,time,notes=1){
  gain.connect(a.destination);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);src.start(start);src.stop(start+dur+.003)
 }
 let last=-1
-function mark(n){
+function mark(n,index,repeat){
+ if(s.cursor!==index){s.cursor=index;bar=0;draw()}
  last=n;document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));let j=n%16
  if(n>=0){
  if(bar!==Math.floor(n/16)){bar=Math.floor(n/16);draw()}
@@ -73,32 +75,37 @@ function mark(n){
  $('pos').textContent=[bar+1,Math.floor(j/4)+1,j%4+1].map(n=>String(n).padStart(2,'0')).join('.')
  }
  document.querySelectorAll('.beats i').forEach((e,i)=>e.classList.toggle('lit',i===Math.floor((j+16)%16/4)))
- $('state').textContent=n<0?'Count in '+(5+Math.floor(n/4)):rec?'Recording':'Playing'
+ $('state').textContent=n<0?'Count in '+(5+Math.floor(n/4)):rec?'Recording':part().role+' · '+(repeat+1)+'/'+s.order[index].times
 }
 function tick(){
  let a=ctx
  while(next<a.currentTime+.055){
  let n=step,stamp=epoch
- if(n>=s.bars.length*16){if(rec){rec=false;save();$('record').classList.remove('armed')}n=step=0}
+ if(n>=Arrangement.pattern(s,playIndex).bars.length*16){
+   if(rec){rec=false;save();$('record').classList.remove('armed')}
+   else [playIndex,pass]=Arrangement.nextPosition(s,playIndex,pass,loopPart)
+   n=step=0
+ }
+ const index=playIndex,repeat=pass
  if(n%4===0&&(n<0||s.click))hit(-1,next)
- if(n>=0)s.bars[Math.floor(n/16)].forEach((r,i)=>{if(r[n%16])hit(i,next,r[n%16])})
- setTimeout(()=>{if(epoch===stamp&&playing)mark(n)},Math.max(0,(next-a.currentTime)*1000))
+ if(n>=0)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{if(r[n%16])hit(i,next,r[n%16])})
+ setTimeout(()=>{if(epoch===stamp&&playing)mark(n,index,repeat)},Math.max(0,(next-a.currentTime)*1000))
  next+=15/s.bpm;step++
  }
 }
 function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;if(rec){rec=false;save()}$('record').classList.remove('armed');$('state').textContent='Paused';draw();return}
- playing=true;next=audio().currentTime+.04;draw();timer=setInterval(tick,20);tick()}
-function stopSong(){if(playing)toggle();step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
-function arm(){if(rec){stopSong();return}stopSong();before();if(replace)s.bars=s.bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
+ playIndex=s.cursor;playing=true;next=audio().currentTime+.04;draw();timer=setInterval(tick,20);tick()}
+function stopSong(){if(playing)toggle();pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
+function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
 function pad(i){if(!s.tracks[i])return;hit(i);let el=$('pads').children[i];el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),130)
- if(rec&&last>=0){let n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+s.bars.length*16)%(s.bars.length*16);s.bars[Math.floor(n/16)][i][n%16]=1;draw()}}
+ if(rec&&last>=0){let n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+part().bars.length*16)%(part().bars.length*16);part().bars[Math.floor(n/16)][i][n%16]=1;draw()}}
 
 const modal=$('modal')
 function show(title,body){modal.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="Close" class="icon end" onclick="modal.close()">'+icon('x')+'</button></div>'+body;icons();modal.showModal()}
 function btn(label,action){return '<button class="light" onclick="'+action+'">'+label+'</button>'}
 function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads or A S D F. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
-function add(i){change(()=>{s.tracks.push(track(i));s.bars.forEach(b=>b.push(Array(16).fill(0)));sel=s.tracks.length-1});hit(sel);modal.close()}
+function add(i){change(()=>{s.tracks.push(track(i));Object.values(s.patterns).forEach(p=>p.bars.forEach(b=>b.push(Array(16).fill(0))));sel=s.tracks.length-1});hit(sel);modal.close()}
 function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${types[t]}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
@@ -106,8 +113,9 @@ function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);mod
 function randomize(g=s.genre,example=false){
  let d=genres.indexOf(g)
  change(()=>{
+ Arrangement.unlink(s)
  s.genre=g
- s.bars[bar]=s.tracks.map(({t})=>range(16).map(j=>{
+ part().bars[bar]=s.tracks.map(({t})=>range(16).map(j=>{
  let chance=[j%4===0?.94:.11,[4,12].includes(j)?.98:.055,j%2===0?.91:.16,j%4===0?.72:.12,.12,.1,.18,.08][t]
  if(t===0&&[0,4,5,6,10].includes(d))chance=[0,6,8,11].includes(j)?.96:.06
  if(t===1&&d===0)chance=j===8?1:.04
@@ -125,14 +133,14 @@ function classicalPreset(){
   stopSong()
   change(()=>{
     s.genre='Classical'
-    s.section='Verse'
+    Arrangement.single(s,'Theme',[])
     s.bpm=108
     s.tracks=[0,1,2,3,6].map(track)
     s.tracks[3].v=46
     s.tracks[3].k[2]=95
     s.tracks[4].k[2]=100
     sel=4
-    s.bars=melody.map((notes,i)=>{
+    part().bars=melody.map((notes,i)=>{
       const rows=empty(5)
       const positions=notes.length===3?[0,6,8]:[0,4,8,12]
       notes.forEach((pitch,j)=>rows[4][positions[j]]=pitch)
@@ -144,25 +152,25 @@ function classicalPreset(){
   toggle()
   toast('Ode to Joy · Undo restores your song')
 }
-function explore(){show('Explore','<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(s.genre,true)')+'<h3>Generate by song type</h3>'+genres.map((n,i)=>btn(n,'randomize(genres['+i+'])')).join(''))}
+function explore(){show('Explore',btn('Song templates','templates()')+'<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(s.genre,true)')+'<h3>Generate by song type</h3>'+genres.map((n,i)=>btn(n,'randomize(genres['+i+'])')).join(''))}
 function codeView(){
+ const songBars=Arrangement.flatten(s)
  let lines=s.tracks.map(({t,m,solo},i)=>{
  if(m||(!solo&&s.tracks.some(a=>a.solo)))return ''
  let pitch=t===3||t===6
- let p=s.bars.map(b=>b[i].map(n=>!n?'~':pitch?36+n-1+(t===6?24:0):['bd','sd','hh','','cp','lt','','cb'][t]).join(' ')).join(' ')
+ let p=songBars.map(b=>b[i].map(n=>!n?'~':pitch?36+n-1+(t===6?24:0):['bd','sd','hh','','cp','lt','','cb'][t]).join(' ')).join(' ')
  return (pitch?'note':'s')+'("'+p+'")'+(pitch?'.s("triangle")':'')
  }).filter(Boolean)
- let code='setcpm('+s.bpm+' / '+(4*s.bars.length)+')\nstack(\n  '+lines.join(',\n  ')+'\n)'
+ let code='setcpm('+s.bpm+' / '+(4*songBars.length)+')\nstack(\n  '+lines.join(',\n  ')+'\n)'
  show('Strudel code','<p>Rhythm and pitch preview. Synth controls and mixer levels are local to this studio.</p><textarea readonly id="source">'+esc(code)+'</textarea>'+btn('Copy code','copyCode()')+btn('Export code','downloadCode()'))
 }
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','codeView()')+btn('New song','newSong()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
+function files(){show('Song & export',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('Export Strudel code','codeView()')+btn('Blank song','newSong()')+btn('Song templates','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
 function newSong(){stopSong();change(()=>s=fresh(s.id+1));modal.close();toast('New song · Undo restores the previous song')}
 async function readSong(file){try{
- let o=JSON.parse(await file.text()),valid=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
- if(!valid(o.id,1,1e8)||typeof o.name!=='string'||!genres.includes(o.genre)||!Array.from($('section').options).some(a=>a.value===o.section)||!valid(o.bpm,45,220)||!valid(o.tracks.length,4,8)||!o.tracks.every(t=>valid(t.t,0,7)&&valid(t.v,0,100)&&t.k.length===3&&t.k.every(n=>valid(n,0,100)))||!o.bars.length||!o.bars.every(b=>b.length===o.tracks.length&&b.every(r=>r.length===16&&r.every(n=>valid(n,0,12)))))throw Error()
+ const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()
  }catch{show('Import failed','Choose a valid Studio JSON project. Your song has not changed.')}}
 document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.repeat)return
@@ -170,5 +178,74 @@ document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagN
  if(e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key.length===1){let i='asdfghjk'.indexOf(e.key.toLowerCase());if(i>=0)pad(i)}
 }
-draw();save();wave('scope','#22daaf',1)
 
+const part=()=>Arrangement.pattern(s)
+let pass=0,loopPart=false,playIndex=0
+function drawOrder(){
+  const total=Arrangement.total(s),uses=Arrangement.uses(s)
+  $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+Math.round(total*240/s.bpm)+'s'
+  $('sharing').textContent=uses>1?'Linked · edits affect '+uses+' positions':'Independent'
+  $('parts').innerHTML=s.order.map(({key,times},i)=>{
+    const {role,bars}=s.patterns[key],active=i===s.cursor
+    return `<button class="segment" style="--part:${colors[(key-1)%colors.length]}" onclick="selectPart(${i})" aria-pressed="${active}">
+    <b>${i+1} · ${role}${Arrangement.uses(s,i)>1?icon('link'):''}</b>
+    <small>${bars.length} bar${bars.length===1?'':'s'}${times>1?' × '+times:''}${active&&playing?icon('audio-lines'):''}</small></button>`
+  }).join('')
+  const lane=$('parts'),el=lane.children?.[s.cursor]
+  if(el){
+    const x=el.getBoundingClientRect(),box=lane.getBoundingClientRect()
+    if(x.left<box.left||x.right>box.right)lane.scrollLeft+=x.left-box.left-8
+  }
+}
+function fromStart(){stopSong();loopPart=false;$('loopMode').value='Song';s.cursor=0;toggle()}
+function selectPart(i){
+  const resume=playing&&!rec
+  stopSong();s.cursor=i;draw();save()
+  if(resume)toggle()
+}
+function arrange(fn){
+  stopSong()
+  change(fn)
+  modal.close()
+}
+function insertPart(mode,role,source=s.cursor){
+  arrange(()=>Arrangement.insert(s,mode,role,source))
+  toast(mode==='link'?'Linked · edits are shared':mode==='clone'?'Independent clone added':'Empty segment added')
+}
+function newSegment(){
+  show('New segment','<p>Insert an empty segment after '+part().role+'.</p><div class="actions">'+Arrangement.roles.map((role,i)=>btn(role,'insertPart(&quot;new&quot;,Arrangement.roles['+i+'])')).join('')+'</div><h3>Reuse an existing segment</h3><label class="field">Source<select id="reuse">'+s.order.map(({key},i)=>'<option value="'+i+'" '+(i===s.cursor?'selected':'')+'>'+(i+1)+' · '+s.patterns[key].role+'</option>').join('')+'</select></label><div class="actions">'+btn('Clone independently','reusePart(false)')+btn('Link edits','reusePart(true)')+'</div>')
+}
+function reusePart(link){insertPart(link?'link':'clone',null,Number($('reuse').value))}
+function managePart(){
+  if(playing)toggle()
+  const i=s.cursor, entry=s.order[i]
+  show('Edit '+part().role,`<label class="field">Repeat count<select onchange="change(()=>s.order[s.cursor].times=Number(this.value))">${range(16).map(j=>'<option '+(entry.times===j+1?'selected':'')+'>'+(j+1)+'</option>').join('')}</select></label>
+  <p class="sub">Repeat counts belong to this position. Linked positions share the same music and section name.</p>
+  <div class="actions">
+  ${i?btn('Move earlier','arrange(()=>Arrangement.move(s,-1))'):''}
+  ${i<s.order.length-1?btn('Move later','arrange(()=>Arrangement.move(s,1))'):''}
+  ${Arrangement.uses(s)>1?btn('Make independent','arrange(()=>Arrangement.unlink(s))'):''}
+  ${s.order.length>1?btn('Remove segment','arrange(()=>Arrangement.remove(s))'):''}
+  </div>`)
+}
+function templates(){
+  show('Start from a song type',`<label class="field">Song type<select id="stylePick" onchange="previewForm()">${options(genres)}</select></label>
+  <label class="field">Structure<select id="formPick" onchange="previewForm()"><option value="1">Full</option><option value="2">Short</option></select></label>
+  <div id="formPreview" class="form-preview"></div><small id="formTime"></small>
+  <p>Repeated sections are linked. A new song replaces the current arrangement. Undo restores it.</p>
+  <div class="actions"><button class="green" onclick="useForm(true)">Create with music</button><button class="light" onclick="useForm(false)">Empty structure</button><button class="light" onclick="download(JSON.stringify(s),'.json')">Save current song</button></div>`)
+  $('stylePick').value=s.genre
+  previewForm()
+}
+function previewForm(){
+  const spec=Arrangement.catalog[$('stylePick').value],form=spec[$('formPick').value]
+  $('formPreview').innerHTML=[...form].map(letter=>'<span>'+Arrangement.labels[letter]+'</span>').join('')
+  $('formTime').textContent=spec[0]+' BPM · '+form.length*2+' bars · '+Math.round(form.length*480/spec[0])+'s'
+}
+function useForm(playable){
+  const type=$('stylePick').value,form=Number($('formPick').value)
+  arrange(()=>{s=Arrangement.template(fresh(s.id+1),type,form,playable);sel=0})
+  if(playable)toggle()
+}
+
+draw();save();wave('scope','#22daaf',1)

@@ -1,0 +1,127 @@
+// Segment IDs identify shared patterns. Each position owns its repeat count.
+const Arrangement = (() => {
+  const labels = {
+    I:'Intro', V:'Verse', P:'Pre-chorus', C:'Chorus', H:'Hook',
+    B:'Bridge', S:'Solo', F:'Fill', O:'Outro', U:'Build', D:'Drop',
+    K:'Breakdown', L:'Interlude', T:'Theme', A:'Variation', E:'Finale',
+    X:'Break', R:'Refrain', M:'Movement', J:'Head', W:'Coda'
+  }
+  const roles = Object.values(labels)
+  // Tempo, two forms, kick, snare, bass rhythm, melodic scale.
+  // Rhythm strings encode zero-based sixteenth-note positions in hexadecimal.
+  const catalog = {
+    Reggae:[78,'IVCVCBCO','IVCVO','8','8','036ac','0357a'],
+    Rock:[124,'IVCVCBSCO','IVCBO','08a','4c','048a','0357a'],
+    Country:[104,'IVCVCSCO','IVCVO','08','4c','08','02479'],
+    Pop:[112,'IVPCVPCBCO','IVPCO','068a','4c','068c','02479'],
+    'Hip-hop':[88,'IHVHVHBO','IVHO','0378b','4c','038b','0357a'],
+    Funk:[106,'IVCXVCSCO','IVXCO','036ab','4c','03679e','0357a'],
+    Jazz:[136,'IJSJSJW','JSJW','08','4c','048c','02357a'],
+    Blues:[92,'IVRVRSRO','IVRSO','08','4c','048c','03567a'],
+    Classical:[108,'ITATALE','TTLE','', '', '08','024579b'],
+    House:[124,'IUDKUDO','IUDO','048c','4c','26ae','0357a'],
+    'Drum and bass':[172,'IUDKUDO','IUDKO','0a','4c','06ab','02357a'],
+    Ambient:[72,'ITLATW','ITAW','','','0','02479'],
+    Afrobeat:[108,'IVHSLVHO','IVHSO','0368b','4ac','0368be','02479'],
+    'Bossa nova':[116,'IVRSLVRO','IVRO','068e','369c','068e','024579b'],
+    Experimental:[100,'ITXADLE','IXAE','059e','3b','05ae','01368a']
+  }
+  function single(song, role, bars) {
+    song.patterns={1:{role,bars}}
+    song.order=[{key:1,times:1}]
+    song.cursor=0
+    delete song.bars
+    delete song.section
+    return song
+  }
+  function pattern(song,i=song.cursor){return song.patterns[song.order[i].key]}
+  function uses(song,i=song.cursor){return song.order.filter(p=>p.key===song.order[i].key).length}
+  function store(song,part){
+    const key=Math.max(0,...Object.keys(song.patterns).map(Number))+1
+    song.patterns[key]=part
+    return key
+  }
+  function insert(song,mode,role,index=song.cursor){
+    const key=mode==='link'?song.order[index].key:store(song,mode==='clone'?
+      structuredClone(pattern(song,index)):{role,bars:[empty(song.tracks.length)]})
+    song.order.splice(++song.cursor,0,{key,times:1})
+  }
+  function unlink(song){
+    if(uses(song)>1)song.order[song.cursor].key=store(song,structuredClone(pattern(song)))
+  }
+  function remove(song){
+    if(song.order.length===1)return
+    const [removed]=song.order.splice(song.cursor,1)
+    if(!song.order.some(p=>p.key===removed.key))delete song.patterns[removed.key]
+    song.cursor=Math.min(song.cursor,song.order.length-1)
+  }
+  function move(song,delta){
+    const target=song.cursor+delta
+    if(!song.order[target])return
+    const [entry]=song.order.splice(song.cursor,1)
+    song.order.splice(target,0,entry)
+    song.cursor=target
+  }
+  function total(song){
+    return song.order.reduce((n,p)=>n+p.times*song.patterns[p.key].bars.length,0)
+  }
+  function flatten(song){
+    return song.order.flatMap(p=>Array(p.times).fill(song.patterns[p.key].bars).flat())
+  }
+  function nextPosition(song,index,pass,loop){
+    if(pass+1<song.order[index].times)return [index,pass+1]
+    return [loop?index:(index+1)%song.order.length,0]
+  }
+  function compose(type,letter,b){
+    const [, , ,kick,snare,bass,scale]=catalog[type]
+    const rows=empty(5)
+    const soft='IOKL'.includes(letter),big='CDHES'.includes(letter)
+    const notes=[...scale].map(x=>parseInt(x,16)+1)
+    const root=(Object.keys(labels).indexOf(letter)+b)%notes.length
+    const set=(row,steps,value)=>[...steps].forEach((x,i)=>rows[row][parseInt(x,16)]=value(i))
+    if(!soft){
+      set(0,kick,()=>1)
+      set(1,snare,()=>1)
+      if(kick)set(2,big?'02468ace':type==='Jazz'?'0478cf':'26ae',()=>1)
+    }
+    if(letter==='U')set(1,b?'0489abcdef':'048c',()=>1)
+    set(3,soft?'08':bass,i=>notes[(root+i*2)%notes.length])
+    const rhythm=type==='Reggae'?'26ae':soft?'08':big?'02468ac':letter==='V'?'036ac':'048c'
+    set(4,rhythm,i=>notes[(root+[0,2,1,3,2,1,0][i])%notes.length])
+    return rows
+  }
+  function template(song,type,form,playable){
+    const spec=catalog[type]
+    song.genre=type
+    song.bpm=spec[0]
+    song.tracks=[0,1,2,3,6].map(track)
+    song.patterns={}
+    song.cursor=0
+    const ids={}
+    song.order=[...spec[form]].map(letter=>{
+      if(!ids[letter]){
+        const bars=[0,1].map(b=>playable?compose(type,letter,b):empty(5))
+        ids[letter]=store(song,{role:labels[letter],bars})
+      }
+      return {key:ids[letter],times:1}
+    })
+    return song
+  }
+  function validate(o){
+    const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
+    const check=v=>{if(!v)throw Error('Invalid studio project')}
+    check(int(o.id,1,1e8)&&typeof o.name==='string'&&genres.includes(o.genre)&&int(o.bpm,45,220))
+    check(Array.isArray(o.tracks)&&int(o.tracks.length,4,8)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
+    if(!o.order)single(o,o.section,o.bars)
+    check(Array.isArray(o.order)&&o.order.length&&int(o.cursor,0,o.order.length-1))
+    check(o.patterns&&Object.keys(o.patterns).every(k=>String(+k)===k&&int(+k,1,1e8)))
+    check(o.order.every(p=>int(p.key,1,1e8)&&o.patterns[p.key]&&int(p.times,1,16)))
+    for(const p of Object.values(o.patterns)){
+      check(roles.includes(p.role)&&Array.isArray(p.bars)&&p.bars.length)
+      check(p.bars.every(b=>Array.isArray(b)&&b.length===o.tracks.length&&b.every(r=>Array.isArray(r)&&r.length===16&&r.every(n=>int(n,0,12)))))
+    }
+    return o
+  }
+  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,template,validate}
+})()
+
