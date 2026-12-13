@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strudel Studio</title><link rel="icon" href="data:,">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strudel Studio</title><link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
 @font-face{font-family:Instrument;src:url(sans.woff2)}@font-face{font-family:Mono;src:url(mono.woff2)}
 *{box-sizing:border-box}body{--ink:#102f39;--sub:#59717a;--bg:#f0f4f5;--paper:white;--well:#eff3f4;--cell:#e7edef;--accent:#06d6a0;--edge:#dbe5e8;margin:0;color:var(--ink);background:var(--bg);font:16px Instrument,Arial,sans-serif}
@@ -176,6 +176,15 @@ html{scroll-padding-top:185px}
 #draft .genre-choice{width:100%}
 #draft .genre-choice>*{flex:1}
 }
+#timeline{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:4px 0 1px;min-width:0;flex:1}
+#timeline button{flex:1 0 auto;position:relative;overflow:hidden;gap:6px;padding:0 12px;height:35px;background:var(--paper);border-radius:7px}
+#timeline button:hover{background:var(--edge)}
+#timeline button[aria-current=true]{background:#073b4c;color:white}
+#timeline button[aria-current=true]::after{content:"";position:absolute;bottom:0;left:0;height:4px;width:var(--progress,0%);background:var(--accent)}
+#timeline button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#timeline span{font:12px Mono;opacity:.8}
+#timeline .running span{color:var(--accent);opacity:1}
+@media(max-width:600px){#timeline button{font-size:13px;padding:0 9px}}
 </style></head>
 <body><header><div class="wrap head row"><div class="brand"><b><i data-lucide="audio-lines"></i></b>Strudel Studio</div>
 <nav><button class="active" onclick="window.scrollTo(0,0)"><i data-lucide="panels-top-left"></i>Studio</button><button onclick="explore()"><i data-lucide="compass"></i>Explore</button><button onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
@@ -191,6 +200,7 @@ html{scroll-padding-top:185px}
 <section class="panel pad-rack" id="padRack"><div class="row"><h2>Drum pads</h2><button class="light" id="expandPads" aria-controls="pads" aria-expanded="false" onclick="togglePads()"><i data-lucide="expand"></i>Expand</button><button class="light" onclick="soundBrowser()"><i data-lucide="headphones"></i>Sounds</button><button class="light" aria-label="Recording options" onclick="recordOptions()"><i data-lucide="settings-2"></i><span>Recording</span></button></div><div class="pads" id="pads"></div></section>
 <section class="overview" aria-label="Song timeline">
 <button id="location" aria-label="Edit current section" onclick="selectPart(s.cursor)" title="Stop here and edit this bar"><span id="where" aria-live="polite"></span><span id="measure"></span><span id="jump"></span></button>
+<div id="timeline" role="group" aria-label="Play from section"></div>
 
 </section>
 </div>

@@ -239,17 +239,36 @@ function updateLocation(n,repeat){
   const info='Bar '+(bar+1)+'/'+p.bars.length+(entry.times>1?' · Repeat '+(repeat+1)+'/'+entry.times:'')
   if($('where').textContent!==title)$('where').textContent=title
   if($('measure').textContent!==info)$('measure').textContent=info
-  const active=$('parts').children?.[i]
+
   const progress=playing&&n>=0?(repeat*p.bars.length*16+n+1)/(entry.times*p.bars.length*16):0
-  active?.style.setProperty('--progress',100*progress+'%')
+  for(const id of ['parts','timeline'])$(id).children?.[i]?.style.setProperty('--progress',100*progress+'%')
+}
+function sectionAction(i,role){
+  return (i===s.cursor?'Stop and edit ':'Play from ')+role+' · position '+(i+1)
+}
+function drawTimeline(){
+  const lane=$('timeline')
+  const markup=s.order.map(({key},i)=>{
+    const role=s.patterns[key].role,active=i===s.cursor
+    return `<button title="${sectionAction(i,role)}" aria-current="${active}" class="${active&&playing?'running':''}" onclick="jumpToSection(${i})"><span>${active&&playing?'▶':i+1}</span>${role}</button>`
+  }).join('')
+  if(lane.lastMarkup===markup)return
+  lane.lastMarkup=markup
+  lane.innerHTML=markup
+  const el=lane.children?.[s.cursor]
+  if(el){
+    const x=el.getBoundingClientRect(),box=lane.getBoundingClientRect()
+    if(x.left<box.left||x.right>box.right)lane.scrollLeft+=x.left-box.left-(box.width-x.width)/2
+  }
 }
 function drawOrder(){
+  drawTimeline()
   const total=Arrangement.total(s),uses=Arrangement.uses(s)
   $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+Math.round(total*240/s.bpm)+'s'
   $('sharing').textContent=uses>1?'Linked · edits affect '+uses+' positions':'Independent'
   $('parts').innerHTML=s.order.map(({key,times},i)=>{
     const {role,bars}=s.patterns[key],active=i===s.cursor
-    return `<button class="segment ${active&&playing?'running':''}" title="Stop and edit ${role} · position ${i+1}" style="--part:${colors[(key-1)%colors.length]}" onclick="selectPart(${i})" aria-pressed="${active}">
+    return `<button class="segment ${active&&playing?'running':''}" title="${sectionAction(i,role)}" style="--part:${colors[(key-1)%colors.length]}" onclick="jumpToSection(${i})" aria-pressed="${active}">
     <b>${i+1} · ${role}${Arrangement.uses(s,i)>1?icon('link'):''}</b>
     <small>${bars.length} bar${bars.length===1?'':'s'}${times>1?' × '+times:''}${active&&playing?icon('audio-lines'):''}</small></button>`
   }).join('')
@@ -262,6 +281,13 @@ function drawOrder(){
   }
 }
 function fromStart(){stopSong();loopPart=false;$('loopMode').value='Song';s.cursor=0;toggle()}
+function jumpToSection(i){
+  if(i===s.cursor)return selectPart(i)
+  stopSong()
+  s.cursor=playIndex=i
+  save()
+  toggle()
+}
 function selectPart(i){
   const keep=i===s.cursor
   const targetBar=keep?bar:0, targetPass=keep?heardPass:0
