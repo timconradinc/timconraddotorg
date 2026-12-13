@@ -8,28 +8,50 @@ const Sounds=(()=>{
     harp:'Concert harp',organ_full:'Pipe organ',marimba:'Marimba',gm_acoustic_bass:'Upright bass',
     gm_electric_bass_finger:'Finger bass',gm_synth_bass_1:'Synth bass',
     gm_acoustic_guitar_steel:'Steel guitar',gm_electric_guitar_clean:'Clean guitar',
-    synth:'Synthesized'
+    kick_punch:'Punch kick',kick_round:'Round kick',kick_deep:'Deep kick',kick_bap:'Boom bap',
+    kick_short:'Short kick',kick_soft:'Soft kick',kick_hard:'Hard kick',
+    sn_tight:'Tight snare',sn_fat:'Fat snare',sn_crack:'Crack snare',sn_room:'Room snare',
+    sn_rim:'Rim snare',sn_snap:'Snap snare',hat_tight:'Tight hat',hat_dark:'Dark hat',
+    hat_bright:'Bright hat',hat_open:'Open hat',clap_wide:'Wide clap',snap:'Snap',ride:'Ride',
+    tom_low:'Low tom',tom_high:'High tom',clave:'Clave',rim:'Rim',sub808:'808 sub',
+    gm_electric_bass_pick:'Pick bass',gm_slap_bass_1:'Slap bass',gm_fretless_bass:'Fretless',
+    gm_synth_bass_2:'Analog bass',gm_acoustic_guitar_nylon:'Nylon guitar',gm_overdriven_guitar:'Drive guitar',
+    gm_electric_piano_1:'Tine piano',gm_electric_piano_2:'Reed piano',gm_drawbar_organ:'Drawbar organ',
+    gm_string_ensemble_1:'Strings',gm_pizzicato_strings:'Pizzicato',gm_pad_2_warm:'Warm pad',
+    gm_vibraphone:'Vibraphone',synth:'Synthesized'
   }
-  const pitch=['gm_acoustic_bass','gm_electric_bass_finger','gm_synth_bass_1','clavisynth','steinway','fmpiano','gm_acoustic_guitar_steel','gm_electric_guitar_clean','organ_full','harp','marimba']
-  const roots=Object.fromEntries(pitch.map((id,i)=>[id,i<4?36:id==='harp'?59:60]))
   const categories=[
-    ['bassdrum1','cajon','conga','tom_stick'],
-    ['snare_modern','snare_hi','snare_low','clap','conga'],
-    ['hihat','shaker_small','cabasa','tambourine'],
-    pitch.slice(0,4),['clap','tambourine','cabasa'],['tom_stick','conga','cajon'],
-    pitch.slice(4),['cowbell','agogo','tambourine']
-  ]
-  // Index into each track's sample list, in song-type order.
+    'kick_punch kick_deep kick_short kick_round kick_bap kick_soft kick_hard bassdrum1 cajon conga tom_stick',
+    'sn_tight sn_fat sn_crack sn_room sn_rim sn_snap rim snare_modern snare_hi snare_low clap conga',
+    'hat_tight hat_dark hat_bright hat_open ride hihat shaker_small cabasa tambourine',
+    'sub808 gm_electric_bass_pick gm_slap_bass_1 gm_fretless_bass gm_synth_bass_2 gm_acoustic_bass gm_electric_bass_finger gm_synth_bass_1 clavisynth',
+    'clap_wide snap clap tambourine cabasa','tom_low tom_high tom_stick conga cajon',
+    'gm_electric_piano_1 gm_electric_piano_2 gm_drawbar_organ gm_string_ensemble_1 gm_pizzicato_strings gm_pad_2_warm gm_acoustic_guitar_nylon gm_overdriven_guitar gm_vibraphone steinway fmpiano gm_acoustic_guitar_steel gm_electric_guitar_clean organ_full harp marimba',
+    'ride clave cowbell agogo tambourine'
+  ].map(row=>row.split(' '))
+  const roots=Object.fromEntries([...categories[3],...categories[6]].map(id=>[id,categories[3].includes(id)?36:id==='harp'?59:60]))
+  // Kick, snare, hats, bass and keys. Other pads share the percussion bank.
   const kits={
-    Reggae:'01200030',Rock:'00010030',Country:'02000020',Pop:'00010010',
-    'Hip-hop':'02020010',Funk:'01010030',Jazz:'02100000',Blues:'00010020',
-    Classical:'01000000',House:'00020010','Drum and bass':'01020010',Ambient:'12130050',
-    Afrobeat:'14210161','Bossa nova':'14100121',Experimental:'23332141'
+    Reggae:'kick_round rim hat_dark gm_electric_bass_finger gm_drawbar_organ',
+    Rock:'kick_punch sn_room hat_bright gm_electric_bass_pick gm_overdriven_guitar',
+    Country:'kick_short sn_tight hihat gm_acoustic_bass gm_acoustic_guitar_steel',
+    Pop:'kick_punch sn_snap hat_tight gm_electric_bass_finger gm_electric_piano_1',
+    'Hip-hop':'kick_bap sn_fat hat_dark sub808 gm_electric_piano_2',
+    Funk:'kick_short sn_crack hat_tight gm_slap_bass_1 gm_electric_guitar_clean',
+    Jazz:'kick_soft sn_rim ride gm_acoustic_bass steinway',
+    Blues:'kick_round sn_room hihat gm_fretless_bass gm_drawbar_organ',
+    Classical:'bassdrum1 snare_hi shaker_small gm_acoustic_bass steinway',
+    House:'kick_deep sn_tight hat_open gm_synth_bass_2 gm_electric_piano_1',
+    'Drum and bass':'kick_hard sn_crack hat_tight sub808 gm_pad_2_warm',
+    Ambient:'kick_soft sn_room shaker_small gm_fretless_bass gm_pad_2_warm',
+    Afrobeat:'kick_round sn_rim cabasa gm_electric_bass_finger marimba',
+    'Bossa nova':'kick_soft rim shaker_small gm_acoustic_bass gm_acoustic_guitar_nylon',
+    Experimental:'cajon sn_snap tambourine clavisynth gm_vibraphone'
   }
   const choices=t=>[...categories[t],'synth']
-  function defaultId(track,genre){
-    const {t}=track
-    return categories[t][Number(kits[genre][t])]||categories[t][0]
+  function defaultId({t},genre){
+    const [kick,snare,hat,bass,keys]=kits[genre].split(' ')
+    return [kick,snare,hat,bass,'clap_wide','tom_low',keys,hat==='ride'?'clave':'ride'][t]
   }
   function id(track,genre){
     return choices(track.t).includes(track.sample)?track.sample:defaultId(track,genre)
@@ -52,6 +74,21 @@ const Sounds=(()=>{
   function warm(song){
     for(const tr of song.tracks)load(id(tr,song.genre))
   }
+  // Share a gentle master compressor across overlapping hits.
+  const masters=new WeakMap()
+  function output(context){
+    if(!masters.has(context)){
+      const bus=context.createDynamicsCompressor()
+      bus.threshold.value=-9
+      bus.knee.value=6
+      bus.ratio.value=5
+      bus.attack.value=.003
+      bus.release.value=.12
+      bus.connect(context.destination)
+      masters.set(context,bus)
+    }
+    return masters.get(context)
+  }
   function play(context,key,start,t,note,tune,amp,decay,gain){
     const buffer=buffers.get(key)
     if(!buffer)return null
@@ -60,10 +97,12 @@ const Sounds=(()=>{
     const shift=roots[key]===undefined?0:(t===3?36:60)+note-1-roots[key]
     const rate=tune*2**(shift/12)
     source.playbackRate.value=rate
-    const duration=Math.min(buffer.duration/rate,decay*(roots[key]?2.2:1.6))
-    const level=amp*(t===2?.42:.8)
+    const sustain=key==='gm_pad_2_warm'||key==='gm_string_ensemble_1'
+    const tail=key==='ride'||key==='hat_open'
+    const duration=Math.min(buffer.duration/rate,decay*(sustain?5:tail?5.5:t===6?3.5:t===3?1.35:1.6))
+    const level=amp*([.86,.53,.29,.51,.42,.54,.4,.31][t])
     source.connect(gain)
-    gain.connect(context.destination)
+    gain.connect(output(context))
     gain.gain.setValueAtTime(level,start)
     gain.gain.setValueAtTime(level,start+duration*.55)
     gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
@@ -83,5 +122,5 @@ const Sounds=(()=>{
     if(!Object.keys(files).length)return ''
     return "samples("+JSON.stringify(files,null,2)+", 'https://raw.githubusercontent.com/timconradinc/strudel-studio/main/web/dist/samples/')\n\n"
   }
-  return {names,choices,id,defaultId,load,warm,play,exportId,prelude}
+  return {names,choices,id,defaultId,load,warm,play,output,exportId,prelude}
 })()

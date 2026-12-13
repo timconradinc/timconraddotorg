@@ -23,9 +23,9 @@ function draw(){
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('bar').textContent=(bar+1)+' / '+part().bars.length
  $('play').innerHTML=icon(playing?'pause':'play')
  const groups=f=>range(4).map(g=>'<div class="group">'+range(4).map(j=>f(g*4+j)).join('')+'</div>').join('')
- $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${types[t]}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${types[t]} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
- $('voice').innerHTML=options(s.tracks.map(a=>types[a.t]))
- $('pads').innerHTML=s.tracks.map(({t},i)=>`<button class="pad" style="--c:${colors[t]}" onpointerdown="pad(${i})" onclick="if(event.detail===0)pad(${i})"><small>${'ASDFGHJK'[i]}</small>${icon(symbols[t])}${types[t]}<em>${Sounds.names[Sounds.id(s.tracks[i],s.genre)]}</em></button>`).join('')
+ $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${trackName(s.tracks[i])}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${trackName(s.tracks[i])} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
+ $('voice').innerHTML=options(s.tracks.map(trackName))
+ drawPads()
  instrument();icons()
 }
 function choose(i){sel=i;instrument();hit(i)}
@@ -60,8 +60,8 @@ function silencePlayback(){
   for(const src of voices)src.stop(ctx.currentTime)
   voices.clear()
 }
-function hit(i,time,notes=1,preview=null){
- let a=audio(),start=time||a.currentTime,tr=s.tracks[i]
+function hit(i,time,notes=1,preview=null,voice=null){
+ let a=audio(),start=time||a.currentTime,tr=voice||s.tracks[i]
  if(preview===null&&i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
  let {t,k,v}=tr||{t:-1,k:[50,50,0],v:75},gain=a.createGain(),src,amp=volume*v/100*(.3+k[1]/100),tune=2**((k[0]-50)/80),dur=[.45,.18,.08,.32,.14,.27,.26,.6][t]||.035;dur*=.4+k[2]/70
  if(tr){
@@ -79,7 +79,7 @@ function hit(i,time,notes=1,preview=null){
  src=a.createOscillator();src.type=t===3||t===6?'triangle':'sine';let hz=t<0?1180:[155,0,0,65.406,0,210,261.6,784][t]*tune*2**((notes-1)/12)
  src.frequency.setValueAtTime(hz,start);if(t===0||t===5)src.frequency.exponentialRampToValueAtTime(hz*.29,start+.07);src.connect(gain);amp*=t===0?1.2:t<0?.4:.65
  }
- gain.connect(a.destination);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);if(time!==undefined){voices.add(src);src.onended=()=>voices.delete(src)}src.start(start);src.stop(start+dur+.003)
+ gain.connect(Sounds.output(a));gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);if(time!==undefined){voices.add(src);src.onended=()=>voices.delete(src)}src.start(start);src.stop(start+dur+.003)
 }
 let last=-1
 function mark(n,index,repeat){
@@ -115,47 +115,123 @@ function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silence
  playIndex=s.cursor;playing=true;next=audio().currentTime+.04;draw();timer=setInterval(tick,20);tick()}
 function stopSong(){if(playing)toggle();heardPass=0;pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
 function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
-function pad(i){if(!s.tracks[i])return;hit(i);let el=$('pads').children[i];el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),130)
- if(rec&&last>=0){let n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+part().bars.length*16)%(part().bars.length*16);part().bars[Math.floor(n/16)][i][n%16]=1;draw()}}
+// Each pad keeps its own lane, created on the first recorded hit.
+const padKeys='1234QWERASDFZXCV'
+const padTypes=[0,1,2,7,4,5,7,6,0,1,2,3,4,5,1,7]
+const extras={0:'kick_bap',1:'rim',2:'hat_open',3:'clave',12:'snap',13:'tom_high',14:'sn_room',15:'cowbell'}
+const primary=[8,9,10,11,4,5,7,6]
+const slotOf=tr=>tr.slot??primary[tr.t]
+const trackName=tr=>tr.slot===undefined?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
+function padBank(){
+ const used=new Set(s.tracks.map(tr=>Sounds.id(tr,s.genre)))
+ const bank=[]
+ for(const slot of [...primary,...Object.keys(extras).map(Number)]){
+   const i=s.tracks.findIndex(tr=>slotOf(tr)===slot)
+   const tr=i<0?track(padTypes[slot]):s.tracks[i]
+   if(i<0&&extras[slot]){
+     tr.slot=slot
+     tr.sample=[extras[slot],...Sounds.choices(tr.t)].find(id=>id!=='synth'&&!used.has(id))||extras[slot]
+   }else if(i<0&&s.kit)tr.sample=Sounds.defaultId(tr,s.kit)
+   const key=Sounds.id(tr,s.genre)
+   used.add(key)
+   bank[slot]={i,tr,key}
+ }
+ return bank
+}
+function drawPads(){
+ const rack=$('pads')
+ const markup=padBank().map(({tr,key},slot)=>{
+   Sounds.load(key)
+   const label=Sounds.names[key]
+   return `<button class="pad" aria-label="Play ${label}" style="--c:${colors[tr.t]}" onpointerdown="if(event.button===0)pad(${slot})" onclick="if(event.detail===0)pad(${slot})"><small>${padKeys[slot]}</small>${icon(symbols[tr.t])}<b>${label}</b></button>`
+ }).join('')
+ if(markup!==rack.lastMarkup){rack.innerHTML=markup;rack.lastMarkup=markup}
+}
+function appendTrack(tr){
+ const i=s.tracks.push(tr)-1
+ for(const p of Object.values(s.patterns))for(const b of p.bars)b.push(Array(16).fill(0))
+ return i
+}
+function pad(slot){
+ let {i,tr,key}=padBank()[slot]
+ const el=$('pads').children?.[slot]
+ if(el){
+   el.classList.add('hit')
+   clearTimeout(el.release)
+   el.release=setTimeout(()=>el.classList.remove('hit'),135)
+ }
+ hit(i,undefined,1,key,tr)
+ if(!rec||last<0)return
+ if(i<0){
+   if(s.tracks.length>=16)return
+   i=appendTrack(tr)
+ }
+ const length=part().bars.length*16
+ const n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+length)%length
+ part().bars[Math.floor(n/16)][i][n%16]=1
+ draw()
+}
 
 const modal=$('modal')
 function show(title,body){modal.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="Close" class="icon end" onclick="modal.close()">'+icon('x')+'</button></div>'+body;icons();modal.showModal()}
 function btn(label,action){return '<button class="light" onclick="'+action+'">'+label+'</button>'}
+function morePads(){
+ const all=$('padRack').classList.toggle('all')
+ $('morePads').setAttribute('aria-expanded',String(all))
+ $('morePads').textContent=all?'−4 pads':'+4 pads'
+}
 function togglePads(){
  const expanded=$('padRack').classList.toggle('expanded')
  $('expandPads').setAttribute('aria-expanded',String(expanded))
- $('expandPads').innerHTML=expanded?icon('shrink')+'Collapse':icon('expand')+'Expand'
+ $('expandPads').innerHTML=expanded?icon('shrink')+'Compact':icon('expand')+'Expand'
  icons()
 }
-function soundBrowser(index=sel){
- const tr=s.tracks[index],current=Sounds.id(tr,s.genre)
- const rows=Sounds.choices(tr.t).map(key=>{
+function useKit(genre){
+ change(()=>{
+   s.kit=genre
+   for(const tr of s.tracks)if(tr.slot===undefined)tr.sample=Sounds.defaultId(tr,genre)
+ })
+ modal.close()
+ toast(genre+' sounds · Undo to restore')
+}
+function soundBrowser(index=sel){showPad(slotOf(s.tracks[index]))}
+function showPad(slot){
+ const bank=padBank()
+ const {tr,key:current}=bank[slot]
+ const rows=[current,...Sounds.choices(tr.t).filter(key=>key!==current)].map(key=>{
    const selected=current===key
    return `<div class="sound-choice ${selected?'selected':''}">
    <strong>${Sounds.names[key]}</strong>
-   <button class="light" aria-label="Preview ${Sounds.names[key]}" onclick="previewSample(${index},'${key}',this)">${icon('play')}Preview</button>
-   <button class="${selected?'light':'green'}" aria-label="Assign ${Sounds.names[key]}" onclick="assignSample(${index},'${key}')" ${selected?'disabled':''}>${selected?'In use':'Use'}</button></div>`
+   <button class="light" aria-label="Preview ${Sounds.names[key]}" onclick="previewSample(${slot},'${key}',this)">${icon('play')}Preview</button>
+   <button class="${selected?'light':'green'}" aria-label="Assign ${Sounds.names[key]}" onclick="assignSample(${slot},'${key}')" ${selected?'disabled':''}>${selected?'In use':'Use'}</button></div>`
  }).join('')
- show('Pad sounds',`<label class="field">Instrument<select onchange="soundBrowser(this.selectedIndex)">${s.tracks.map(({t},i)=>'<option '+(i===index?'selected':'')+'>'+types[t]+'</option>').join('')}</select></label>
- ${rows}<p class="sample-footer">${s.genre} default · ${Sounds.names[Sounds.defaultId(tr,s.genre)]} · <a href="samples/credits.txt" target="_blank" rel="noopener">Sample credits</a></p>`)
+ show('Pad sounds',`<div class="kit-picker"><label for="kit">Kit</label><select id="kit">${options(genres)}</select><button class="green" onclick="useKit($('kit').value)">Use kit</button></div>
+ <label class="field">Pad<select aria-label="Pad" onchange="showPad(this.selectedIndex)">${bank.map(({key},i)=>'<option '+(i===slot?'selected':'')+'>'+ (i+1)+' · '+Sounds.names[key]+'</option>').join('')}</select></label>
+ ${rows}<p class="sample-footer">${s.kit||s.genre} kit · ${types[tr.t]} · <a href="samples/credits.txt" target="_blank" rel="noopener">Sample credits</a></p>`)
+ $('kit').value=s.kit||s.genre
+ modal.scrollTop=0
 }
-async function previewSample(index,key,button){
+async function previewSample(slot,key,button){
  audio()
  const buffer=await Sounds.load(key)
  if(!modal.open||!button.isConnected)return
  if(!buffer&&key!=='synth')button.textContent='Synth fallback'
- hit(index,undefined,1,key)
+ const {i,tr}=padBank()[slot]
+ hit(i,undefined,1,key,tr)
 }
-function assignSample(i,key){
- sel=i
- change(()=>{s.tracks[i].sample=key})
+function assignSample(slot,key){
+ const {i,tr}=padBank()[slot]
+ change(()=>{
+   sel=i<0?appendTrack(tr):i
+   s.tracks[sel].sample=key
+ })
  modal.close()
- toast(types[s.tracks[i].t]+' · '+Sounds.names[key])
+ toast('Pad '+(slot+1)+' · '+Sounds.names[key])
 }
-function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads or A S D F. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
-function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
-function add(i){change(()=>{s.tracks.push(track(i));Object.values(s.patterns).forEach(p=>p.bars.forEach(b=>b.push(Array(16).fill(0))));sel=s.tracks.length-1});hit(sel);modal.close()}
-function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${types[t]}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
+function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads. New sounds get their own tracks. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
+function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i&&t.slot===undefined)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
+function add(i){change(()=>{const tr=track(i);if(s.kit)tr.sample=Sounds.defaultId(tr,s.kit);sel=appendTrack(tr)});hit(sel);modal.close()}
+function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
 function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);modal.close()}
@@ -182,6 +258,7 @@ function classicalPreset(){
   const bass=[[1,8],[1,8],[1,6],[1,8],[1,8],[1,8],[1,6],[8,1]]
   stopSong()
   change(()=>{
+    delete s.kit
     s.genre='Classical'
     Arrangement.single(s,'Theme',[])
     s.bpm=108
@@ -226,7 +303,7 @@ async function readSong(file){try{
 document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.repeat)return
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyMove(e.shiftKey);return}
  if(e.ctrlKey||e.metaKey||e.altKey)return
- if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key.length===1){let i='asdfghjk'.indexOf(e.key.toLowerCase());if(i>=0)pad(i)}
+ if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key.length===1){let i=padKeys.indexOf(e.key.toUpperCase());if(i>=0)pad(i)}
 }
 
 const part=()=>Arrangement.pattern(s)
@@ -241,16 +318,16 @@ function updateLocation(n,repeat){
   if($('measure').textContent!==info)$('measure').textContent=info
 
   const progress=playing&&n>=0?(repeat*p.bars.length*16+n+1)/(entry.times*p.bars.length*16):0
-  for(const id of ['parts','timeline'])$(id).children?.[i]?.style.setProperty('--progress',100*progress+'%')
+  $('timeline').children?.[i]?.style.setProperty('--progress',100*progress+'%')
 }
 function sectionAction(i,role){
   return (i===s.cursor?'Stop and edit ':'Play from ')+role+' · position '+(i+1)
 }
 function drawTimeline(){
   const lane=$('timeline')
-  const markup=s.order.map(({key},i)=>{
+  const markup=s.order.map(({key,times},i)=>{
     const role=s.patterns[key].role,active=i===s.cursor
-    return `<button title="${sectionAction(i,role)}" aria-current="${active}" class="${active&&playing?'running':''}" onclick="jumpToSection(${i})"><span>${active&&playing?'▶':i+1}</span>${role}</button>`
+    return `<button title="${sectionAction(i,role)}" aria-current="${active}" class="${active&&playing?'running':''}" onclick="jumpToSection(${i})"><span>${active&&playing?'▶':i+1}</span>${role}${Arrangement.uses(s,i)>1?icon('link'):''}<small>${s.patterns[key].bars.length} bar${s.patterns[key].bars.length===1?'':'s'}${times>1?' × '+times:''}</small></button>`
   }).join('')
   if(lane.lastMarkup===markup)return
   lane.lastMarkup=markup
@@ -266,19 +343,16 @@ function drawOrder(){
   const total=Arrangement.total(s),uses=Arrangement.uses(s)
   $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+Math.round(total*240/s.bpm)+'s'
   $('sharing').textContent=uses>1?'Linked · edits affect '+uses+' positions':'Independent'
-  $('parts').innerHTML=s.order.map(({key,times},i)=>{
-    const {role,bars}=s.patterns[key],active=i===s.cursor
-    return `<button class="segment ${active&&playing?'running':''}" title="${sectionAction(i,role)}" style="--part:${colors[(key-1)%colors.length]}" onclick="jumpToSection(${i})" aria-pressed="${active}">
-    <b>${i+1} · ${role}${Arrangement.uses(s,i)>1?icon('link'):''}</b>
-    <small>${bars.length} bar${bars.length===1?'':'s'}${times>1?' × '+times:''}${active&&playing?icon('audio-lines'):''}</small></button>`
-  }).join('')
   $('jump').textContent=playing?'Stop & edit':'Go to editor'
   updateLocation(last,heardPass)
-  const lane=$('parts'),el=lane.children?.[s.cursor]
-  if(el){
-    const x=el.getBoundingClientRect(),box=lane.getBoundingClientRect()
-    if(x.left<box.left||x.right>box.right)lane.scrollLeft+=x.left-box.left-8
-  }
+}
+function toggleArrangement(){
+  const tools=$('arrangeTools')
+  tools.hidden=!tools.hidden
+  $('arrangeToggle').setAttribute('aria-expanded',String(!tools.hidden))
+  $('timeline').lastMarkup=null
+  drawTimeline()
+  icons()
 }
 function fromStart(){stopSong();loopPart=false;$('loopMode').value='Song';s.cursor=0;toggle()}
 function jumpToSection(i){
@@ -301,7 +375,8 @@ function selectPart(i){
   draw();save()
   const editor=$('editor')
   if(editor.getBoundingClientRect){
-    const pinned=document.querySelector('.performance').offsetHeight
+    const panel=document.querySelector('.performance')
+    const pinned=getComputedStyle(panel).position==='sticky'?panel.offsetHeight:0
     const y=editor.getBoundingClientRect().top-pinned-8
     window.scrollBy({top:y,behavior:'instant'})
   }

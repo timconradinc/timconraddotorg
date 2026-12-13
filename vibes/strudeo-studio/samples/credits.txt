@@ -36,3 +36,48 @@ gm_electric_bass_finger.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_
 gm_synth_bass_1.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/synth_bass_1-mp3/C2.mp3
 gm_acoustic_guitar_steel.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_steel-mp3/C4.mp3
 gm_electric_guitar_clean.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_guitar_clean-mp3/C4.mp3
+
+Additional instruments (mono 44.1 kHz WAV, trimmed and gain adjusted)
+Clipabay Free Drum Kit by Black Ribbon Studios, CC0 1.0
+https://clipabay.com/free-drum-kit
+https://creativecommons.org/publicdomain/zero/1.0/
+Additional gm_ sounds use the same FluidR3 GM attribution and license above.
+
+clap_wide.wav Clipabay Free Drum Kit/Claps/Clap 03 - Wide.wav
+clave.wav Clipabay Free Drum Kit/Percussion/Clave.wav
+gm_acoustic_guitar_nylon.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_nylon-mp3/C4.mp3
+gm_drawbar_organ.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/drawbar_organ-mp3/C4.mp3
+gm_electric_bass_pick.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_bass_pick-mp3/C2.mp3
+gm_electric_piano_1.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_piano_1-mp3/C4.mp3
+gm_electric_piano_2.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_piano_2-mp3/C4.mp3
+gm_fretless_bass.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/fretless_bass-mp3/C2.mp3
+gm_overdriven_guitar.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/overdriven_guitar-mp3/C4.mp3
+gm_pad_2_warm.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/pad_2_warm-mp3/C4.mp3
+gm_pizzicato_strings.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/pizzicato_strings-mp3/C4.mp3
+gm_slap_bass_1.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/slap_bass_1-mp3/C2.mp3
+gm_string_ensemble_1.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/string_ensemble_1-mp3/C4.mp3
+gm_synth_bass_2.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/synth_bass_2-mp3/C2.mp3
+gm_vibraphone.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/vibraphone-mp3/C4.mp3
+hat_bright.wav Clipabay Free Drum Kit/Hats/Hat 06 - Closed Bright.wav
+hat_dark.wav Clipabay Free Drum Kit/Hats/Hat 05 - Closed Dark.wav
+hat_open.wav Clipabay Free Drum Kit/Hats/Open Hat 03 - Open Short.wav
+hat_tight.wav Clipabay Free Drum Kit/Hats/Hat 01 - Closed Tight.wav
+kick_bap.wav Clipabay Free Drum Kit/Kicks/Kick 07 - Boom Bap.wav
+kick_deep.wav Clipabay Free Drum Kit/Kicks/Kick 02 - Deep.wav
+kick_hard.wav Clipabay Free Drum Kit/Kicks/Kick 10 - Hard.wav
+kick_punch.wav Clipabay Free Drum Kit/Kicks/Kick 01 - Punchy.wav
+kick_round.wav Clipabay Free Drum Kit/Kicks/Kick 05 - Round.wav
+kick_short.wav Clipabay Free Drum Kit/Kicks/Kick 03 - Short.wav
+kick_soft.wav Clipabay Free Drum Kit/Kicks/Kick 09 - Soft.wav
+ride.wav Clipabay Free Drum Kit/Cymbals/Ride.wav
+rim.wav Clipabay Free Drum Kit/Percussion/Rim.wav
+sn_crack.wav Clipabay Free Drum Kit/Snares/Snare 03 - Crack.wav
+sn_fat.wav Clipabay Free Drum Kit/Snares/Snare 02 - Fat.wav
+sn_rim.wav Clipabay Free Drum Kit/Snares/Snare 07 - Rim Snare.wav
+sn_room.wav Clipabay Free Drum Kit/Snares/Snare 04 - Roomy.wav
+sn_snap.wav Clipabay Free Drum Kit/Snares/Snare 10 - Snappy.wav
+sn_tight.wav Clipabay Free Drum Kit/Snares/Snare 01 - Tight.wav
+snap.wav Clipabay Free Drum Kit/Percussion/Snap.wav
+sub808.wav Clipabay Free Drum Kit/808s/808 - C2.wav
+tom_high.wav Clipabay Free Drum Kit/Percussion/Tom High.wav
+tom_low.wav Clipabay Free Drum Kit/Percussion/Tom Low.wav

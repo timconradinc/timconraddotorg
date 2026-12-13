@@ -111,6 +111,7 @@ const Arrangement = (() => {
   }
   function template(song,type,form,playable,sizes=lengths(type,form)){
     const spec=catalog[type]
+    delete song.kit
     song.genre=type
     song.bpm=spec[0]
     song.tracks=[0,1,2,3,6].map(track)
@@ -163,7 +164,15 @@ const Arrangement = (() => {
     const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
     const check=v=>{if(!v)throw Error('Invalid studio project')}
     check(int(o.id,1,1e8)&&typeof o.name==='string'&&genres.includes(o.genre)&&int(o.bpm,45,220))
-    check(Array.isArray(o.tracks)&&int(o.tracks.length,4,8)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
+    if(o.kit!==undefined)check(genres.includes(o.kit))
+    check(Array.isArray(o.tracks)&&int(o.tracks.length,4,16)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
+    const slots=new Set()
+    for(const tr of o.tracks){
+      if(tr.slot!==undefined)check(Number.isInteger(tr.slot)&&({0:0,1:1,2:2,3:7,12:4,13:5,14:1,15:7})[tr.slot]===tr.t)
+      const lane=tr.slot===undefined?'track'+tr.t:tr.slot
+      check(!slots.has(lane))
+      slots.add(lane)
+    }
     if(!o.order)single(o,o.section,o.bars)
     check(Array.isArray(o.order)&&o.order.length&&int(o.cursor,0,o.order.length-1))
     check(o.patterns&&Object.keys(o.patterns).every(k=>String(+k)===k&&int(+k,1,1e8)))
