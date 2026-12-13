@@ -374,3 +374,41 @@ select option{background:#15252d;color:var(--ink)}
  .pad-settings>label select{margin:0}
  #padRack h2{font-size:14px}
 }
+
+/* Let expanded arrangement tools scroll with the page on short screens. */
+@media(max-width:950px),(max-height:820px){
+ #arrangeTools{max-height:none;overflow:visible}
+ .arrange-foot button,.arrange-foot select,#arrangeToggle{min-height:38px}
+ .transport #bpm{min-height:36px}
+ .transport .tiny{width:34px;min-height:38px}
+ dialog input:not([type=range]),dialog textarea{font-size:16px}
+ dialog button.light.variation{margin:6px 0}
+}
+@media(max-height:800px){
+ .performance:has(#arrangeToggle[aria-expanded=true]){position:static}
+}
+@media(max-height:570px){html{scroll-padding-top:8px}}
+@media(max-width:374px){
+ .performance .transport .tempo{margin:0}
+ .transport .tiny{width:clamp(26px,calc(25vw - 53px),34px)}
+}
+.scroll-hint{visibility:hidden}
+@media(max-width:820px){
+ .scroll-hint{visibility:visible;position:sticky;left:0;background:var(--paper);z-index:2;text-align:left;font-size:12px;color:var(--sub)}
+ .trackname .ms{width:34px;height:40px}
+ .trackname .voice{flex:1;justify-content:flex-start;font-size:13px;overflow-wrap:anywhere;text-align:left}
+ .trackname .chip{width:5px;flex:none;height:32px}
+ .trackname .chip svg{display:none}
+ .trackname{align-self:stretch;gap:3px;padding-right:4px;box-shadow:4px 0 var(--paper)}
+ .numbers>div:first-child{box-shadow:4px 0 var(--paper)}
+}
+@media(max-width:560px){
+ .line{grid-template-columns:150px repeat(4,148px);min-width:782px}
+ .trackname .chip{display:none}
+ .trackname .voice{font-size:12px;border-left:3px solid var(--c);padding-left:3px}
+}
+@media(max-width:359px){
+ .line{grid-template-columns:137px repeat(4,126px);min-width:681px}
+ .trackname .ms{width:30px}
+ .trackname .voice{font-size:11px}
+}

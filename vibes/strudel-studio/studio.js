@@ -101,7 +101,7 @@ function draw(){
  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;$('bar').textContent=(bar+1)+' / '+part().bars.length
  $('play').innerHTML=icon(playing?'pause':'play')
  const groups=f=>range(4).map(g=>'<div class="group">'+range(4).map(j=>f(g*4+j)).join('')+'</div>').join('')
- $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(tr=>padVoice(tr)).map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${trackName(s.tracks[i])}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${trackName(s.tracks[i])} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
+ $('grid').innerHTML='<div class="line numbers"><div class="scroll-hint">Swipe steps ↔</div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(tr=>padVoice(tr)).map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${trackName(s.tracks[i])}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${trackName(s.tracks[i])} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
  $('voice').innerHTML=options(s.tracks.map(trackName))
  drawPads()
  instrument();icons()
@@ -337,7 +337,7 @@ function drawPads(){
  const markup=padBank().map(({tr,key},slot)=>{
    Sounds.load(key)
    const label=key==='synth'?types[tr.t]:Sounds.names[key]
-   return `<button class="pad" aria-label="Play ${label}" style="--c:${colors[tr.t]}" onpointerdown="if(event.button===0)pad(${slot})" onclick="if(event.detail===0)pad(${slot})"><small>${padKeys[slot]}</small>${icon(symbols[tr.t])}<b>${label}</b></button>`
+   return `<button class="pad" aria-label="Play ${label}" style="--c:${colors[tr.t]}" onpointerdown="if(event.button===0)pad(${slot},event.timeStamp)" onclick="if(event.detail===0)pad(${slot})"><small>${padKeys[slot]}</small>${icon(symbols[tr.t])}<b>${label}</b></button>`
  }).join('')
  if(markup!==rack.lastMarkup){rack.innerHTML=markup;rack.lastMarkup=markup}
 }
@@ -354,7 +354,9 @@ function flashPad(slot){
    el.release=setTimeout(()=>el.classList.remove('hit'),135)
  }
 }
-function pad(slot){
+let touchFrame
+function pad(slot,timeStamp){
+ const at=rec?ctx.currentTime:0
  let {i,tr,key,base}=padBank()[slot]
  flashPad(slot)
  hit(i,undefined,1,key,tr)
@@ -364,7 +366,12 @@ function pad(slot){
    i=appendTrack(base)
  }
  const length=part().bars.length*16
- const n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+length)%length
+ // Browsers dispatch one pointer event per finger in the same touch frame.
+ let n=(step+Math.round((at-next)*s.bpm/15)+length)%length
+ if(timeStamp!==undefined){
+   if(touchFrame?.timeStamp===timeStamp&&touchFrame.epoch===epoch)n=touchFrame.n%length
+   else touchFrame={timeStamp,epoch,n}
+ }
  part().bars[Math.floor(n/16)][i][n%16]=1
  draw()
  if(showingCode)renderCode()
@@ -471,7 +478,7 @@ function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i&&t.slot===undefined)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
 function add(i){change(()=>{sel=appendTrack(padBank()[primary[i]].base)});hit(sel);modal.close()}
 function mixer(){show('Mixer',s.tracks.map(tr=>padVoice(tr)).map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
-function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
+function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" aria-label="Song name" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
 function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);modal.close()}
 function starterRow(t){
@@ -684,7 +691,7 @@ function exportCode(){
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song files',btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
+function files(){show('Song files',btn('Rename song','renameSong()')+btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
 async function readSong(file){try{
  const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()
