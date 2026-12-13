@@ -11,38 +11,23 @@ body{
  background:radial-gradient(ellipse at 50% 0,#733416,#200e0b 86%) fixed;
 }
 body{--ink:#fff0d0;--sub:#e9bf8e;--bg:#34160f;--paper:#3a1e17;--well:#5e3120;--cell:#603627;--edge:#82452c;--accent:#ffc253}
-#studio{--scene:url(scenes/coast.svg?v=2f248820089c);--filter:none;--lamp:#ff716d;
+#studio{--filter:none;--lamp:#ff716d;
  position:relative;min-height:100svh;width:min(100%,1440px);padding:0 clamp(26px,4.2vw,65px) 32px;background:linear-gradient(#10090699,#100906b8),var(--scene) center top/100% clamp(260px,34vw,480px) repeat-y,var(--wood);box-shadow:0 0 70px #130303}
-:is(#studio,#draftArt)[data-genre="Reggae"]{--scene:url(scenes/island.svg?v=3f29e755a336);--lamp:#ffcb6b;--filter:hue-rotate(28deg)}
-:is(#studio,#draftArt)[data-genre="Reggae"][data-backdrop="1"]{--scene:url(scenes/dub.svg?v=fbe65517b218);--filter:none}
-:is(#studio,#draftArt)[data-genre="Rock"]{--scene:url(scenes/stage.svg?v=492634fe8f7e);--lamp:#ff7046}
-:is(#studio,#draftArt)[data-genre="Rock"][data-backdrop="1"]{--scene:url(scenes/amp.svg?v=e3fc9f599311);--filter:none}
-:is(#studio,#draftArt)[data-genre="Country"]{--scene:url(scenes/desert.svg?v=ba0789d6d7d9);--lamp:#ff9d5a}
-:is(#studio,#draftArt)[data-genre="Country"][data-backdrop="1"]{--scene:url(scenes/prairie.svg?v=ab0d0f9b3e4f);--filter:none}
-:is(#studio,#draftArt)[data-genre="Pop"]{--scene:url(scenes/mixtape.svg?v=d44302b5541b);--lamp:#78dedd}
-:is(#studio,#draftArt)[data-genre="Pop"][data-backdrop="1"]{--scene:url(scenes/starburst.svg?v=d1cb3d5a63a3);--filter:none}
-:is(#studio,#draftArt)[data-genre="Hip-hop"]{--scene:url(scenes/city.svg?v=28384e8f0744);--lamp:#ff7770;--filter:hue-rotate(28deg)}
-:is(#studio,#draftArt)[data-genre="Hip-hop"][data-backdrop="1"]{--scene:url(scenes/decks.svg?v=6e9180e794f3);--filter:none}
-:is(#studio,#draftArt)[data-genre="Funk"]{--scene:url(scenes/groove.svg?v=12643dc498d0);--lamp:#ffcb6b}
-:is(#studio,#draftArt)[data-genre="Funk"][data-backdrop="1"]{--scene:url(scenes/brass.svg?v=f66fdfe5e377);--filter:none}
-:is(#studio,#draftArt)[data-genre="Jazz"]{--scene:url(scenes/club.svg?v=f95ba76f441c);--lamp:#ff7046}
-:is(#studio,#draftArt)[data-genre="Jazz"][data-backdrop="1"]{--scene:url(scenes/sax.svg?v=9248989cf26f);--filter:none}
-:is(#studio,#draftArt)[data-genre="Blues"]{--scene:url(scenes/delta.svg?v=635fa1e09ece);--lamp:#ff9d5a}
-:is(#studio,#draftArt)[data-genre="Blues"][data-backdrop="1"]{--scene:url(scenes/slide.svg?v=6df175a47c43);--filter:none}
-:is(#studio,#draftArt)[data-genre="Classical"]{--scene:url(scenes/hall.svg?v=795608003090);--lamp:#78dedd}
-:is(#studio,#draftArt)[data-genre="Classical"][data-backdrop="1"]{--scene:url(scenes/sonata.svg?v=a7222ab06fd6);--filter:none}
-:is(#studio,#draftArt)[data-genre="House"]{--scene:url(scenes/coast.svg?v=2f248820089c);--lamp:#ff7770}
-:is(#studio,#draftArt)[data-genre="House"][data-backdrop="1"]{--scene:url(scenes/clubhouse.svg?v=cce5e86ae816);--filter:none}
-:is(#studio,#draftArt)[data-genre="Drum and bass"]{--scene:url(scenes/breakbeat.svg?v=e333e1a45a76);--lamp:#ffcb6b}
-:is(#studio,#draftArt)[data-genre="Drum and bass"][data-backdrop="1"]{--scene:url(scenes/tunnel.svg?v=79b72c394347);--filter:none}
-:is(#studio,#draftArt)[data-genre="Ambient"]{--scene:url(scenes/aurora.svg?v=ce172af1e43b);--lamp:#ff7046}
-:is(#studio,#draftArt)[data-genre="Ambient"][data-backdrop="1"]{--scene:url(scenes/lake.svg?v=6a58f4541f89);--filter:none}
-:is(#studio,#draftArt)[data-genre="Afrobeat"]{--scene:url(scenes/djembe.svg?v=8dddfb80a6ba);--lamp:#ff9d5a}
-:is(#studio,#draftArt)[data-genre="Afrobeat"][data-backdrop="1"]{--scene:url(scenes/savanna.svg?v=6c2bd2668ba2);--filter:none}
-:is(#studio,#draftArt)[data-genre="Bossa nova"]{--scene:url(scenes/lagoon.svg?v=390804c94c4a);--lamp:#78dedd}
-:is(#studio,#draftArt)[data-genre="Bossa nova"][data-backdrop="1"]{--scene:url(scenes/nylon.svg?v=de81f729dda5);--filter:none}
-:is(#studio,#draftArt)[data-genre="Experimental"]{--scene:url(scenes/ridge.svg?v=dca083c4fe44);--lamp:#ff7770;--filter:hue-rotate(28deg)}
-:is(#studio,#draftArt)[data-genre="Experimental"][data-backdrop="1"]{--scene:url(scenes/phase.svg?v=82a76382181a);--filter:none}
+:is(#studio,#draftArt)[data-genre="Reggae"]{--lamp:#ffcb6b;--filter:hue-rotate(28deg)}
+:is(#studio,#draftArt)[data-genre="Rock"]{--lamp:#ff7046}
+:is(#studio,#draftArt)[data-genre="Country"]{--lamp:#ff9d5a}
+:is(#studio,#draftArt)[data-genre="Pop"]{--lamp:#78dedd}
+:is(#studio,#draftArt)[data-genre="Hip-hop"]{--lamp:#ff7770;--filter:hue-rotate(28deg)}
+:is(#studio,#draftArt)[data-genre="Funk"]{--lamp:#ffcb6b}
+:is(#studio,#draftArt)[data-genre="Jazz"]{--lamp:#ff7046}
+:is(#studio,#draftArt)[data-genre="Blues"]{--lamp:#ff9d5a}
+:is(#studio,#draftArt)[data-genre="Classical"]{--lamp:#78dedd}
+:is(#studio,#draftArt)[data-genre="House"]{--lamp:#ff7770}
+:is(#studio,#draftArt)[data-genre="Drum and bass"]{--lamp:#ffcb6b}
+:is(#studio,#draftArt)[data-genre="Ambient"]{--lamp:#ff7046}
+:is(#studio,#draftArt)[data-genre="Afrobeat"]{--lamp:#ff9d5a}
+:is(#studio,#draftArt)[data-genre="Bossa nova"]{--lamp:#78dedd}
+:is(#studio,#draftArt)[data-genre="Experimental"]{--lamp:#ff7770;--filter:hue-rotate(28deg)}
 #studio:before,#studio:after{content:"";position:absolute;top:0;bottom:0;width:2.3%;border-inline:2px solid #412117;
  background:repeating-linear-gradient(transparent 0 161px,#432521 161px,var(--metal,#fff3dc) 163px,#504339 166px,#dd1828 167px 173px,#4a3335 174px,#fff9df 176px,#65544c 180px,transparent 181px 416px),linear-gradient(90deg,#a25030,#ffc09c 12%,#fff4cd 37%,#ffc78d 64%,var(--lamp) 82%,#65200d 99%);
  box-shadow:0 0 13px #ff994778,inset 0 0 6px #ffb270;pointer-events:none}
@@ -81,7 +66,10 @@ header{margin-top:5px;background:var(--chrome);padding:5px;border-radius:23px 23
 .head{height:clamp(126px,11.5vw,170px);position:relative;overflow:hidden;border-radius:19px 19px 6px 6px;isolation:isolate;background:#180d27;padding:0 1.6% 0 12%}
 .horizon,.head:after{position:absolute;inset:0;z-index:-1;pointer-events:none}
 #draftArt{height:clamp(54px,16vw,90px);margin-bottom:8px;border:1px solid var(--edge);border-radius:6px;--filter:none}
-.horizon,#draftArt{background:var(--scene) center/100% 100% no-repeat;filter:var(--filter)}
+.horizon{overflow:hidden;filter:var(--filter)}
+#bannerArt,#draftArt{display:block;width:100%;object-fit:fill}
+#draftArt{filter:var(--filter)}
+#bannerArt{height:100%}
 .head:after{content:"";background:linear-gradient(110deg,#20092035 0 36%,#ffffff17 36% 39%,transparent 39% 40%,#ffffff0b 40% 42%,transparent 42%);box-shadow:inset 0 0 14px #130615}
 .brand{display:block;position:relative;color:#fff3bd;transform:skew(-12deg) rotate(-4deg);padding-bottom:29px}
 .brand strong{font:italic 900 clamp(44px,5.2vw,78px)/1 Georgia,serif;letter-spacing:-3px;text-shadow:1px 2px #ae041c,2px 4px #730621,0 4px 8px #16072f}
@@ -145,7 +133,7 @@ header{margin-top:5px;background:var(--chrome);padding:5px;border-radius:23px 23
  #studio:before{left:1px}#studio:after{right:1px}
  .head{height:138px;padding:0 0 43px 8%}
  .horizon,.head:after{bottom:43px}
- .horizon{background-size:145% 100%;background-position:42% 50%}
+ #bannerArt{width:145%;max-width:none;margin-left:-18.9%}
  .brand{padding-bottom:19px}.brand strong{font-size:clamp(34px,9.6vw,50px);letter-spacing:-2px}
  .utilities{position:absolute;left:0;right:0;bottom:0;height:43px;margin:0;padding:2px 5px;border-radius:0;justify-content:space-between;background:#321212}
  .utilities nav button{font-size:12px;gap:3px;width:auto}
@@ -290,7 +278,7 @@ select option{background:#15252d;color:var(--ink)}
 #timeline button[aria-current=true],.green,#rollSong,.transport #live{background:var(--ruby);color:#fff;box-shadow:0 0 12px #fc38562b,inset 0 1px #ff9e9b88}
 #studio #play,#studio #live[aria-pressed=true]{background:linear-gradient(#33b498,#086355);box-shadow:0 0 14px #26efbc40}
 #studio .utilities .active{background:linear-gradient(#ffd47c,#ffa74c)!important;box-shadow:0 0 12px #ff8b4066}
-#studio .horizon{box-shadow:inset 0 -24px 42px #0b110e66}
+#studio .head:after{box-shadow:inset 0 0 14px #130615,inset 0 -24px 42px #0b110e66}
 #studio #padRack{background:linear-gradient(#10080399,#1a0e04bd),var(--grille);border:2px solid #966354;border-radius:12px}
 #padRack>.row{background:linear-gradient(100deg,#411508,#872219,#321008)}
 #studio #padRack .pad{background:linear-gradient(155deg,color-mix(in srgb,var(--c) 14%,#081a21),#0a161c 74%);color:#fff1df;box-shadow:0 2px 0 2px #0d0710,inset 0 1px 1px #ffe5bd47,inset 0 -4px 1px #100914;outline:1px solid color-mix(in srgb,var(--c) 35%,#203339)}
@@ -353,14 +341,5 @@ select option{background:#15252d;color:var(--ink)}
 @media(max-width:820px){
  #studio:not(.coding) #mobileFiles{display:inline-flex}
 }
+:is(#studio,#draftArt)[data-backdrop="1"]{--filter:none}
 #studio[data-scene]:not([data-scene=""]){--filter:none;--lamp:#ffc16b}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="joy"]{--scene:url(scenes/joy.svg?v=ab369ae1f1c9)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="elise"]{--scene:url(scenes/elise.svg?v=0dae185975cf)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="canon"]{--scene:url(scenes/canon.svg?v=54d462016fcd)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="spring"]{--scene:url(scenes/spring.svg?v=40849079dabb)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="twinkle"]{--scene:url(scenes/twinkle.svg?v=4bdde6309ae9)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="king"]{--scene:url(scenes/king.svg?v=76f4257705b9)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="prelude"]{--scene:url(scenes/prelude.svg?v=33e84b8b2abf)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="fifth"]{--scene:url(scenes/fifth.svg?v=24576b901112)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="largo"]{--scene:url(scenes/largo.svg?v=3ba2c214bfbb)}
-:is(#studio,#draftArt)[data-genre="Classical"][data-scene="surprise"]{--scene:url(scenes/surprise.svg?v=e70a3ea1342c)}

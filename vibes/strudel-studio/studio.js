@@ -24,10 +24,49 @@ function liveMode(){
  if(!$('arrangeTools').hidden)toggleArrangement()
  window.scrollTo(0,0)
 }
+const genreArt={
+  'Reggae':['scenes/island.svg?v=3f29e755a336', 'scenes/dub.svg?v=fbe65517b218'],
+  'Rock':['scenes/stage.svg?v=492634fe8f7e', 'scenes/amp.svg?v=e3fc9f599311'],
+  'Country':['scenes/desert.svg?v=ba0789d6d7d9', 'scenes/prairie.svg?v=ab0d0f9b3e4f'],
+  'Pop':['scenes/mixtape.svg?v=d44302b5541b', 'scenes/starburst.svg?v=d1cb3d5a63a3'],
+  'Hip-hop':['scenes/city.svg?v=28384e8f0744', 'scenes/decks.svg?v=6e9180e794f3'],
+  'Funk':['scenes/groove.svg?v=12643dc498d0', 'scenes/brass.svg?v=f66fdfe5e377'],
+  'Jazz':['scenes/club.svg?v=f95ba76f441c', 'scenes/sax.svg?v=9248989cf26f'],
+  'Blues':['scenes/delta.svg?v=635fa1e09ece', 'scenes/slide.svg?v=6df175a47c43'],
+  'Classical':['scenes/hall.svg?v=795608003090', 'scenes/sonata.svg?v=a7222ab06fd6'],
+  'House':['scenes/coast.svg?v=2f248820089c', 'scenes/clubhouse.svg?v=cce5e86ae816'],
+  'Drum and bass':['scenes/breakbeat.svg?v=e333e1a45a76', 'scenes/tunnel.svg?v=79b72c394347'],
+  'Ambient':['scenes/aurora.svg?v=ce172af1e43b', 'scenes/lake.svg?v=6a58f4541f89'],
+  'Afrobeat':['scenes/djembe.svg?v=8dddfb80a6ba', 'scenes/savanna.svg?v=6c2bd2668ba2'],
+  'Bossa nova':['scenes/lagoon.svg?v=390804c94c4a', 'scenes/nylon.svg?v=de81f729dda5'],
+  'Experimental':['scenes/ridge.svg?v=dca083c4fe44', 'scenes/phase.svg?v=82a76382181a']
+}
+const presetArt={
+  joy:'scenes/joy.svg?v=ab369ae1f1c9',
+  elise:'scenes/elise.svg?v=0dae185975cf',
+  canon:'scenes/canon.svg?v=54d462016fcd',
+  spring:'scenes/spring.svg?v=40849079dabb',
+  twinkle:'scenes/twinkle.svg?v=4bdde6309ae9',
+  king:'scenes/king.svg?v=76f4257705b9',
+  prelude:'scenes/prelude.svg?v=33e84b8b2abf',
+  fifth:'scenes/fifth.svg?v=24576b901112',
+  largo:'scenes/largo.svg?v=3ba2c214bfbb',
+  surprise:'scenes/surprise.svg?v=e70a3ea1342c'
+}
+function artwork(genre,backdrop,scene){
+  return presetArt[scene]??genreArt[genre][Number(backdrop)===1?1:0]
+}
 function draw(){
  $('studio').setAttribute('data-genre',s.genre)
  $('studio').setAttribute('data-backdrop',String(s.backdrop??0))
- $('studio').setAttribute('data-scene',typeof Classical==='undefined'?'':Classical.scene(s))
+ const scene=typeof Classical==='undefined'?'':Classical.scene(s)
+ $('studio').setAttribute('data-scene',scene)
+ const src=artwork(s.genre,s.backdrop,scene)
+ const banner=$('bannerArt')
+ if(banner.getAttribute('src')!==src){
+   banner.src=src
+   $('studio').style.setProperty('--scene','url("'+src+'")')
+ }
  $('liveName').textContent=s.name
  $('liveGenre').textContent=s.genre
  Sounds.warm(s)
@@ -580,7 +619,7 @@ function templates(){
   <label class="field">Song name<input type="text" id="draftName" maxlength="48" value="${pick(names.filter(n=>n!==s.name))}"></label>
   <div class="field"><label for="stylePick">Genre</label><div class="genre-choice"><select id="stylePick" onchange="previewForm()">${options(genres)}</select>
   <button class="light" onclick="rollDraftGenre()">${icon('dices')}Random genre</button></div></div>
-  <div id="draftArt" aria-hidden="true"></div>
+  <img id="draftArt" alt="">
   <details class="quick-styles"><summary>Explore genres</summary>
   <p>Choose a genre to create and play a complete song using the name above. Undo restores the current song.</p>
   <div class="actions">${genres.map((name,i)=>btn(name,'quickSong('+i+')')).join('')}</div></details>
@@ -617,6 +656,7 @@ function previewForm(){
   if(art.dataset.genre!==type){
     art.dataset.genre=type
     art.dataset.backdrop=String(nextBackdrop(type))
+    art.src=artwork(type,art.dataset.backdrop)
   }
   $('createMusic').hidden=!form
   $('createMusic').style.display=form?'':'none'
