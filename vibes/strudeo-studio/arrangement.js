@@ -72,22 +72,58 @@ const Arrangement = (() => {
     if(pass+1<song.order[index].times)return [index,pass+1]
     return [loop?index:(index+1)%song.order.length,0]
   }
-  function compose(type,letter,b,offset=0){
+  // Keep each genre's rhythmic anchors. Pick a contrasting groove and lead voice once per song.
+  const alternatives={
+    Reggae:['68','8','0268b','gm_electric_guitar_clean','26ae'],
+    Rock:['028b','4c','02468ac','gm_electric_guitar_clean','048ac'],
+    Country:['08a','4c','048c','gm_acoustic_guitar_nylon','0468c'],
+    Pop:['038a','4c','0368b','gm_pizzicato_strings','0368c'],
+    'Hip-hop':['06b','4c','069b','gm_vibraphone','037a'],
+    Funk:['03a','47c','0369ac','gm_drawbar_organ','269be'],
+    Jazz:['08b','7c','048c','gm_vibraphone','047bc'],
+    Blues:['07b','4c','0478bc','gm_electric_guitar_clean','047bc'],
+    Classical:['','','048c','gm_pizzicato_strings','02468ace'],
+    House:['048c','4c','236ace','gm_electric_piano_2','26ae'],
+    'Drum and bass':['03a','4c','03a','gm_electric_piano_2','037bc'],
+    Ambient:['','','08','harp','06c'],
+    Afrobeat:['038b','36ac','0368ae','gm_electric_guitar_clean','0369ce'],
+    'Bossa nova':['068e','369b','0678e','gm_electric_piano_1','0368b'],
+    Experimental:['03bf','28d','157e','marimba','0259f']
+  }
+  function songStyle(type){
+    const [, , ,kick,snare,bass,scale]=catalog[type]
+    const alt=alternatives[type]
+    return {
+      kick:pick([kick,alt[0]]),snare:pick([snare,alt[1]]),bass:pick([bass,alt[2]]),
+      hats:pick(type==='Jazz'||type==='Blues'?['0478cf','0478bcf']:['26ae','02468ace','0268ae','247ace']),
+      lead:pick([alt[3],null]),rhythm:pick([alt[4],alt[4],'048c','036ac']),
+      intro:pick(['08','069','048e','028ac','4ac']),
+      contour:pick([[0,2,1,3,2,1,0],[0,1,2,1,4,3],[2,0,3,1,0],[0,3,4,2,3,1]]),
+      roots:pick([[0,3,4,0],[0,2,1,3],[0,0,3,2],[0,4,2,1],[0,1,2,3]]),
+      offset:Math.floor(Math.random()*scale.length),stride:pick([1,2,3]),answer:pick([1,2,3])
+    }
+  }
+  function compose(type,letter,b,style){
     const [, , ,kick,snare,bass,scale]=catalog[type]
     const rows=empty(5)
     const soft='IOKL'.includes(letter),big='CDHES'.includes(letter)
     const notes=[...scale].map(x=>parseInt(x,16)+1)
-    const root=(Object.keys(labels).indexOf(letter)+b+offset)%notes.length
+    const root=(Object.keys(labels).indexOf(letter)+(style?style.offset+style.roots[b%4]:b))%notes.length
     const set=(row,steps,value)=>[...steps].forEach((x,i)=>rows[row][parseInt(x,16)]=value(i))
     if(!soft){
-      set(0,kick,()=>1)
-      set(1,snare,()=>1)
-      if(kick)set(2,big?'02468ace':type==='Jazz'?'0478cf':'26ae',()=>1)
+      set(0,style?.kick??kick,()=>1)
+      set(1,style?.snare??snare,()=>1)
+      if(kick)set(2,big?'02468ace':style?.hats??(type==='Jazz'?'0478cf':'26ae'),()=>1)
+      if(style&&kick&&b%4===3)set(1,style.answer===1?'ef':'de',()=>1)
     }
     if(letter==='U')set(1,b?'0489abcdef':'048c',()=>1)
-    set(3,soft?'08':bass,i=>notes[(root+i*2)%notes.length])
-    const rhythm=type==='Reggae'?'26ae':soft?'08':big?'02468ac':letter==='V'?'036ac':'048c'
-    set(4,rhythm,i=>notes[(root+[0,2,1,3,2,1,0][i])%notes.length])
+    set(3,soft?'08':style?.bass??bass,i=>notes[(root+i*(style?.stride??2))%notes.length])
+    const rhythm=type==='Reggae'?'26ae':soft?style?.intro??'08':big?'02468ac':style?.rhythm??(letter==='V'?'036ac':'048c')
+    const contour=style?.contour??[0,2,1,3,2,1,0]
+    set(4,rhythm,i=>{
+      const answer=style&&b%2&&i>0?style.answer:0
+      return notes[(root+contour[i%contour.length]+answer)%notes.length]
+    })
     return rows
   }
   // Pick once per role so all linked occurrences share a length.
@@ -118,12 +154,12 @@ const Arrangement = (() => {
     song.tracks=[0,1,2,3,6].map(track)
     song.patterns={}
     song.cursor=0
-    // Use one scale offset throughout the arrangement so repeated phrases fit together.
-    const offset=Math.floor(Math.random()*spec[6].length)
+    const style=songStyle(type)
+    if(playable&&style.lead)song.tracks[4].sample=style.lead
     const ids={}
     song.order=[...spec[form]].map(letter=>{
       if(!ids[letter]){
-        const bars=range(sizes[letter]).map(b=>playable?compose(type,letter,b,offset):empty(5))
+        const bars=range(sizes[letter]).map(b=>playable?compose(type,letter,b,style):empty(5))
         ids[letter]=store(song,{role:labels[letter],bars})
       }
       return {key:ids[letter],times:1}
@@ -165,6 +201,7 @@ const Arrangement = (() => {
     const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
     const check=v=>{if(!v)throw Error('Invalid studio project')}
     check(int(o.id,1,1e8)&&typeof o.name==='string'&&genres.includes(o.genre)&&int(o.bpm,45,220))
+    if(o.backdrop!==undefined)check(int(o.backdrop,0,1))
     if(o.kit!==undefined)check(genres.includes(o.kit))
     check(Array.isArray(o.tracks)&&int(o.tracks.length,4,16)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
     const slots=new Set()

@@ -26,6 +26,7 @@ function liveMode(){
 }
 function draw(){
  $('studio').setAttribute('data-genre',s.genre)
+ $('studio').setAttribute('data-backdrop',String(s.backdrop??0))
  $('studio').setAttribute('data-scene',typeof Classical==='undefined'?'':Classical.scene(s))
  $('liveName').textContent=s.name
  $('liveGenre').textContent=s.genre
@@ -630,6 +631,7 @@ function previewForm(){
   $('formTime').textContent=spec[0]+' BPM · '+total+' bars · '+Math.round(total*240/spec[0])+'s'
 }
 function loadArrangement(song,resume){
+  if(!song.preset)song.backdrop=s.genre===song.genre?1-(s.backdrop??0):pick([0,1])
   arrange(()=>{
     s=song
     sel=playIndex=0

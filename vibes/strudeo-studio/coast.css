@@ -13,20 +13,36 @@ body{
 body{--ink:#fff0d0;--sub:#e9bf8e;--bg:#34160f;--paper:#3a1e17;--well:#5e3120;--cell:#603627;--edge:#82452c;--accent:#ffc253}
 #studio{--scene:url(scenes/coast.svg);--filter:none;--lamp:#ff716d;
  position:relative;min-height:100svh;width:min(100%,1440px);padding:0 clamp(26px,4.2vw,65px) 32px;background:var(--wood);box-shadow:0 0 70px #130303}
-#studio:is([data-genre="Rock"],[data-genre="Funk"]){--scene:url(scenes/stage.svg?v=492634fe8f7e);--lamp:#ff5e35}
-#studio:is([data-genre="Country"],[data-genre="Blues"]){--scene:url(scenes/desert.svg);--filter:hue-rotate(25deg);--lamp:#ffab41}
-#studio:is([data-genre="Reggae"],[data-genre="Bossa nova"],[data-genre="Afrobeat"]){--scene:url(scenes/island.svg);--filter:hue-rotate(38deg);--lamp:#97ffd1}
-#studio:is([data-genre="Jazz"],[data-genre="Hip-hop"],[data-genre="Drum and bass"]){--scene:url(scenes/city.svg);--filter:hue-rotate(-28deg);--lamp:#89dcf1}
-#studio:is([data-genre="Experimental"],[data-genre="Ambient"]){--scene:url(scenes/ridge.svg);--filter:hue-rotate(-68deg);--lamp:#8df9ff}
-#studio[data-genre="Classical"]{--scene:url(scenes/hall.svg?v=795608003090);--lamp:#ffcc72}
-#studio[data-genre="Pop"]{--filter:hue-rotate(14deg) saturate(1.12);--lamp:#ff7dcc}
-#studio[data-genre="Funk"]{--filter:hue-rotate(38deg)}
-#studio[data-genre="Jazz"]{--filter:hue-rotate(25deg)}
-#studio[data-genre="Blues"]{--filter:hue-rotate(-82deg);--lamp:#75cfff}
-#studio[data-genre="Afrobeat"]{--filter:hue-rotate(6deg)}
-#studio[data-genre="Bossa nova"]{--filter:hue-rotate(17deg)}
-#studio[data-genre="Drum and bass"]{--filter:hue-rotate(-115deg)}
-#studio[data-genre="Experimental"]{--filter:hue-rotate(100deg)}
+#studio[data-genre="Reggae"]{--scene:url(scenes/island.svg);--lamp:#ffcb6b;--filter:hue-rotate(28deg)}
+#studio[data-genre="Reggae"][data-backdrop="1"]{--scene:url(scenes/dub.svg);--filter:none}
+#studio[data-genre="Rock"]{--scene:url(scenes/stage.svg);--lamp:#ff7046}
+#studio[data-genre="Rock"][data-backdrop="1"]{--scene:url(scenes/amp.svg);--filter:none}
+#studio[data-genre="Country"]{--scene:url(scenes/desert.svg);--lamp:#ff9d5a}
+#studio[data-genre="Country"][data-backdrop="1"]{--scene:url(scenes/prairie.svg);--filter:none}
+#studio[data-genre="Pop"]{--scene:url(scenes/mixtape.svg);--lamp:#78dedd}
+#studio[data-genre="Pop"][data-backdrop="1"]{--scene:url(scenes/starburst.svg);--filter:none}
+#studio[data-genre="Hip-hop"]{--scene:url(scenes/city.svg);--lamp:#ff7770;--filter:hue-rotate(28deg)}
+#studio[data-genre="Hip-hop"][data-backdrop="1"]{--scene:url(scenes/decks.svg);--filter:none}
+#studio[data-genre="Funk"]{--scene:url(scenes/groove.svg);--lamp:#ffcb6b}
+#studio[data-genre="Funk"][data-backdrop="1"]{--scene:url(scenes/brass.svg);--filter:none}
+#studio[data-genre="Jazz"]{--scene:url(scenes/club.svg);--lamp:#ff7046}
+#studio[data-genre="Jazz"][data-backdrop="1"]{--scene:url(scenes/sax.svg);--filter:none}
+#studio[data-genre="Blues"]{--scene:url(scenes/delta.svg);--lamp:#ff9d5a}
+#studio[data-genre="Blues"][data-backdrop="1"]{--scene:url(scenes/slide.svg);--filter:none}
+#studio[data-genre="Classical"]{--scene:url(scenes/hall.svg);--lamp:#78dedd}
+#studio[data-genre="Classical"][data-backdrop="1"]{--scene:url(scenes/sonata.svg);--filter:none}
+#studio[data-genre="House"]{--scene:url(scenes/coast.svg);--lamp:#ff7770}
+#studio[data-genre="House"][data-backdrop="1"]{--scene:url(scenes/clubhouse.svg);--filter:none}
+#studio[data-genre="Drum and bass"]{--scene:url(scenes/breakbeat.svg);--lamp:#ffcb6b}
+#studio[data-genre="Drum and bass"][data-backdrop="1"]{--scene:url(scenes/tunnel.svg);--filter:none}
+#studio[data-genre="Ambient"]{--scene:url(scenes/aurora.svg);--lamp:#ff7046}
+#studio[data-genre="Ambient"][data-backdrop="1"]{--scene:url(scenes/lake.svg);--filter:none}
+#studio[data-genre="Afrobeat"]{--scene:url(scenes/djembe.svg);--lamp:#ff9d5a}
+#studio[data-genre="Afrobeat"][data-backdrop="1"]{--scene:url(scenes/savanna.svg);--filter:none}
+#studio[data-genre="Bossa nova"]{--scene:url(scenes/lagoon.svg);--lamp:#78dedd}
+#studio[data-genre="Bossa nova"][data-backdrop="1"]{--scene:url(scenes/nylon.svg);--filter:none}
+#studio[data-genre="Experimental"]{--scene:url(scenes/ridge.svg);--lamp:#ff7770;--filter:hue-rotate(28deg)}
+#studio[data-genre="Experimental"][data-backdrop="1"]{--scene:url(scenes/phase.svg);--filter:none}
 #studio:before,#studio:after{content:"";position:absolute;top:0;bottom:0;width:2.3%;border-inline:2px solid #412117;
  background:repeating-linear-gradient(transparent 0 161px,#432521 161px,var(--metal,#fff3dc) 163px,#504339 166px,#dd1828 167px 173px,#4a3335 174px,#fff9df 176px,#65544c 180px,transparent 181px 416px),linear-gradient(90deg,#a25030,#ffc09c 12%,#fff4cd 37%,#ffc78d 64%,var(--lamp) 82%,#65200d 99%);
  box-shadow:0 0 13px #ff994778,inset 0 0 6px #ffb270;pointer-events:none}
@@ -337,13 +353,13 @@ select option{background:#15252d;color:var(--ink)}
  #studio:not(.coding) #mobileFiles{display:inline-flex}
 }
 #studio[data-scene]:not([data-scene=""]){--filter:none;--lamp:#ffc16b}
-#studio[data-scene="joy"]{--scene:url(scenes/joy.svg)}
-#studio[data-scene="elise"]{--scene:url(scenes/elise.svg)}
-#studio[data-scene="canon"]{--scene:url(scenes/canon.svg)}
-#studio[data-scene="spring"]{--scene:url(scenes/spring.svg)}
-#studio[data-scene="twinkle"]{--scene:url(scenes/twinkle.svg)}
-#studio[data-scene="king"]{--scene:url(scenes/king.svg)}
-#studio[data-scene="prelude"]{--scene:url(scenes/prelude.svg)}
-#studio[data-scene="fifth"]{--scene:url(scenes/fifth.svg)}
-#studio[data-scene="largo"]{--scene:url(scenes/largo.svg)}
-#studio[data-scene="surprise"]{--scene:url(scenes/surprise.svg)}
+#studio[data-genre="Classical"][data-scene="joy"]{--scene:url(scenes/joy.svg)}
+#studio[data-genre="Classical"][data-scene="elise"]{--scene:url(scenes/elise.svg)}
+#studio[data-genre="Classical"][data-scene="canon"]{--scene:url(scenes/canon.svg)}
+#studio[data-genre="Classical"][data-scene="spring"]{--scene:url(scenes/spring.svg)}
+#studio[data-genre="Classical"][data-scene="twinkle"]{--scene:url(scenes/twinkle.svg)}
+#studio[data-genre="Classical"][data-scene="king"]{--scene:url(scenes/king.svg)}
+#studio[data-genre="Classical"][data-scene="prelude"]{--scene:url(scenes/prelude.svg)}
+#studio[data-genre="Classical"][data-scene="fifth"]{--scene:url(scenes/fifth.svg)}
+#studio[data-genre="Classical"][data-scene="largo"]{--scene:url(scenes/largo.svg)}
+#studio[data-genre="Classical"][data-scene="surprise"]{--scene:url(scenes/surprise.svg)}
