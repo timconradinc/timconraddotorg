@@ -580,6 +580,7 @@ function templates(){
   <label class="field">Song name<input type="text" id="draftName" maxlength="48" value="${pick(names.filter(n=>n!==s.name))}"></label>
   <div class="field"><label for="stylePick">Genre</label><div class="genre-choice"><select id="stylePick" onchange="previewForm()">${options(genres)}</select>
   <button class="light" onclick="rollDraftGenre()">${icon('dices')}Random genre</button></div></div>
+  <div id="draftArt" aria-hidden="true"></div>
   <details class="quick-styles"><summary>Explore genres</summary>
   <p>Choose a genre to create and play a complete song using the name above. Undo restores the current song.</p>
   <div class="actions">${genres.map((name,i)=>btn(name,'quickSong('+i+')')).join('')}</div></details>
@@ -605,10 +606,18 @@ function rollDraftGenre(){
   $('stylePick').value=otherGenre($('stylePick').value)
   previewForm()
 }
+function nextBackdrop(genre){
+  return genre===s.genre?1-(s.backdrop??0):pick([0,1])
+}
 let previewSizes
 function previewForm(){
   const type=$('stylePick').value,form=Number($('formPick').value)
   const spec=Arrangement.catalog[type]
+  const art=$('draftArt')
+  if(art.dataset.genre!==type){
+    art.dataset.genre=type
+    art.dataset.backdrop=String(nextBackdrop(type))
+  }
   $('createMusic').hidden=!form
   $('createMusic').style.display=form?'':'none'
   $('createEmpty').textContent=form?'Create empty structure':'Create blank song'
@@ -631,7 +640,7 @@ function previewForm(){
   $('formTime').textContent=spec[0]+' BPM · '+total+' bars · '+Math.round(total*240/spec[0])+'s'
 }
 function loadArrangement(song,resume){
-  if(!song.preset)song.backdrop=s.genre===song.genre?1-(s.backdrop??0):pick([0,1])
+  if(!song.preset)song.backdrop??=nextBackdrop(song.genre)
   arrange(()=>{
     s=song
     sel=playIndex=0
@@ -657,6 +666,7 @@ function useForm(playable){
   if(form===3){
     if(playable)Arrangement.pattern(song).bars[0]=song.tracks.map(tr=>starterRow(tr.t))
   }else if(form)Arrangement.template(song,type,form,playable,previewSizes)
+  song.backdrop=Number($('draftArt').dataset.backdrop)
   loadArrangement(song,Boolean(form&&playable))
   toast('New song · '+song.name+' · '+type)
 }
