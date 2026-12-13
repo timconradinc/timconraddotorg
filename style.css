@@ -152,3 +152,47 @@ a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .word span, .vibes::before { animation: none; }
 }
+
+.play {
+  position: relative;
+  margin-top: 3vmin;
+  padding: .48em 1.3em .38em;
+  border: 3px solid #0a413d;
+  border-radius: .45em;
+  background: #102e51;
+  color: #fff2ce;
+  box-shadow: inset 0 0 0 2px currentColor, 0 0 0 2px #dbb974, 0 5px 12px #08001c99;
+  font: italic bold clamp(1.6rem, 5vmin, 2.6rem)/1.1 Georgia, serif;
+  text-align: center;
+  text-decoration: none;
+}
+
+.play::before, .play::after {
+  content: "✦";
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #efc378;
+  font: normal .52em Georgia, serif;
+}
+
+.play::before { left: .9em; }
+.play::after { right: .9em; }
+
+.play > span {
+  display: block;
+  margin-top: .5em;
+  color: #efc378;
+  font: bold .75rem/1.2 system-ui, sans-serif;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+}
+
+.play:hover, .play:focus-visible {
+  background: #0a5148;
+}
+
+@media (max-height: 440px) {
+  .fullscreen { justify-content: flex-start; gap: 0; }
+  .fullscreen h1 { font-size: 22vmin; }
+}
