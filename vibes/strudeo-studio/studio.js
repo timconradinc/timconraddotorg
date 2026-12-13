@@ -229,9 +229,11 @@ function morePads(){
 }
 function togglePads(){
  const expanded=$('padRack').classList.toggle('expanded')
- $('expandPads').setAttribute('aria-expanded',String(expanded))
- $('expandPads').innerHTML=expanded?icon('shrink')+'Compact':icon('expand')+'Expand'
- icons()
+ const toggle=$('expandPads')
+ toggle.setAttribute('aria-expanded',String(expanded))
+ toggle.title=expanded?'Hide drum pads':'Show drum pads'
+ toggle.setAttribute('aria-label',toggle.title)
+ toggle.textContent=expanded?'▲':'▼'
 }
 function useKit(genre){
  change(()=>{
@@ -305,11 +307,33 @@ function randomize(example=false){
  });modal.close();if(!playing)toggle()
 }
 function presets(){
-  for(const key of ['steinway','gm_string_ensemble_1','harp','gm_pizzicato_strings','organ_full','gm_acoustic_bass'])Sounds.load(key)
+  if(typeof Classical==='undefined'){
+    show('Classical presets','<p>The preset library could not load. Check your connection and try again.</p><button class="green" onclick="retryPresets(this)">Retry</button>')
+    return
+  }
   show('Classical presets',`<p class="preset-intro">Choose a short arrangement to play and edit. Each has four sections and four instruments. <button onclick="download(JSON.stringify(s),'.json')">Save a copy first</button> or use Undo to restore your song.</p>
     <div id="program">${Classical.pieces.map(([title,composer,bpm],i)=>
       `<button class="light" onclick="classicalPreset(${i})" aria-label="Play ${title}"><b>${String(i+1).padStart(2,'0')}</b><span>${title}<small>${composer} · ${bpm} BPM</small></span>${icon('play')}</button>`).join('')}</div>`)
   modal.scrollTop=0
+  // Opening the list should never depend on audio availability.
+  for(const key of ['steinway','gm_string_ensemble_1','harp','gm_pizzicato_strings','organ_full','gm_acoustic_bass'])Sounds.load(key)
+}
+let presetRequest
+function retryPresets(button){
+  if(typeof Classical!=='undefined')return presets()
+  button.disabled=true
+  button.textContent='Loading…'
+  if(!presetRequest){
+    const script=document.createElement('script')
+    const url=new URL($('presetLibrary').src)
+    url.searchParams.set('retry',Date.now())
+    script.src=url.href
+    presetRequest=new Promise(resolve=>{
+      script.onload=script.onerror=()=>{script.remove();presetRequest=null;resolve()}
+      document.head.append(script)
+    })
+  }
+  presetRequest.then(()=>{if(button.isConnected&&modal.open)presets()})
 }
 function classicalPreset(index){
   const song=Classical.score(index,s.id+1)

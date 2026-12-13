@@ -191,10 +191,10 @@ header{margin-top:5px;background:var(--chrome);padding:5px;border-radius:23px 23
 @media(prefers-reduced-motion:reduce){#padRack .pad{transition:none}#padRack .pad.hit{transform:none}}
 
 .scope{background:repeating-linear-gradient(0deg,transparent 0 3px,#6236203d 3px 4px),repeating-linear-gradient(90deg,#27120b 0 4px,#120703 4px 6px)}
-#studio.live #padRack:not(.expanded) .pad:nth-child(-n+12){display:flex}
-@media(min-width:761px) and (min-height:721px){
- #studio.live #padRack:not(.expanded) .pad:nth-child(n+13){display:flex}
-}
+#padRack #expandPads{margin-right:auto;width:42px;min-height:38px;padding:0;font:15px Arial,sans-serif}
+#padRack h2{margin-right:0}
+#studio:not(.live) #padRack:not(.expanded) .pads{display:none}
+#studio:not(.live) #padRack:not(.expanded){padding-bottom:9px}
 @media(max-width:980px) and (min-width:911px){
  .performance .transport{gap:8px;padding:10px}
  .transport .time{min-width:109px}
