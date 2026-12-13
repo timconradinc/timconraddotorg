@@ -202,6 +202,7 @@ const Arrangement = (() => {
     const check=v=>{if(!v)throw Error('Invalid studio project')}
     check(int(o.id,1,1e8)&&typeof o.name==='string'&&genres.includes(o.genre)&&int(o.bpm,45,220))
     if(o.backdrop!==undefined)check(int(o.backdrop,0,1))
+    if(o.synthPads!==undefined)check(typeof o.synthPads==='boolean')
     if(o.kit!==undefined)check(genres.includes(o.kit))
     check(Array.isArray(o.tracks)&&int(o.tracks.length,4,16)&&o.tracks.every(t=>int(t.t,0,7)&&int(t.v,0,100)&&Array.isArray(t.k)&&t.k.length===3&&t.k.every(n=>int(n,0,100))))
     const slots=new Set()

@@ -74,6 +74,12 @@ const Sounds=(()=>{
   function warm(song){
     for(const tr of song.tracks)load(id(tr,song.genre))
   }
+  function ready(song){
+    if(typeof OfflineAudioContext==='undefined')return null
+    const keys=song.tracks.map(tr=>id(tr,song.genre))
+    const missing=keys.filter(key=>key!=='synth'&&!buffers.has(key))
+    return missing.length?Promise.all(missing.map(load)):null
+  }
   // Share a gentle master compressor across overlapping hits.
   const masters=new WeakMap()
   function output(context){
@@ -89,7 +95,28 @@ const Sounds=(()=>{
     }
     return masters.get(context)
   }
-  function play(context,key,start,t,note,tune,amp,decay,gain){
+  // Hold pitched voices through rests, then taper into the next attack.
+  function envelope(t,key,decay,gap,available=Infinity){
+    const keys=t===6,bass=t===3
+    const ringing=key==='ride'||key==='hat_open'
+    const sustained=['gm_pad_2_warm','gm_string_ensemble_1','organ_full','gm_drawbar_organ'].includes(key)
+    if(!keys&&!bass){
+      const end=Math.min(available,decay*(ringing?10:t===7?2:1.85))
+      return {hold:end*.5,end}
+    }
+    const sustain=Math.min(gap*.9,decay*(bass?1.55:sustained?4:2.6))
+    const release=Math.min(decay*(bass?.85:sustained?2.6:2),gap*.65+(bass?.06:.12))
+    const end=Math.min(available,sustain+release)
+    return {hold:Math.min(sustain,end*.8),end}
+  }
+  function shape(param,start,level,{hold,end},attack){
+    param.setValueAtTime(attack?0:level,start)
+    if(attack)param.linearRampToValueAtTime(level,start+Math.min(.009,hold*.5))
+    param.linearRampToValueAtTime(level*.78,start+hold)
+    param.linearRampToValueAtTime(level*.18,start+hold+(end-hold)*.62)
+    param.linearRampToValueAtTime(0,start+end)
+  }
+  function play(context,key,start,t,note,tune,amp,decay,gain,gap){
     const buffer=buffers.get(key)
     if(!buffer)return null
     const source=context.createBufferSource()
@@ -97,17 +124,13 @@ const Sounds=(()=>{
     const shift=roots[key]===undefined?0:(t===3?36:60)+note-1-roots[key]
     const rate=tune*2**(shift/12)
     source.playbackRate.value=rate
-    const sustain=key==='gm_pad_2_warm'||key==='gm_string_ensemble_1'
-    const tail=key==='ride'||key==='hat_open'
-    const duration=Math.min(buffer.duration/rate,decay*(sustain?5:tail?5.5:t===6?3.5:t===3?1.35:1.6))
+    const env=envelope(t,key,decay,gap,buffer.duration/rate)
     const level=amp*([.86,.53,.29,.51,.42,.54,.4,.31][t])
     source.connect(gain)
     gain.connect(output(context))
-    gain.gain.setValueAtTime(level,start)
-    gain.gain.setValueAtTime(level,start+duration*.55)
-    gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
+    shape(gain.gain,start,level,env,false)
     source.start(start)
-    source.stop(start+duration+.003)
+    source.stop(start+env.end+.003)
     return source
   }
   function exportId(tr,genre,files){
@@ -122,5 +145,5 @@ const Sounds=(()=>{
     if(!Object.keys(files).length)return ''
     return "samples("+JSON.stringify(files,null,2)+", 'https://raw.githubusercontent.com/timconradinc/strudel-studio/main/web/dist/samples/')\n\n"
   }
-  return {names,choices,id,defaultId,load,warm,play,output,exportId,prelude}
+  return {names,choices,id,defaultId,load,warm,ready,envelope,shape,play,output,exportId,prelude}
 })()

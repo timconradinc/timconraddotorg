@@ -138,13 +138,13 @@ function silencePlayback(){
   for(const src of voices)src.stop(ctx.currentTime)
   voices.clear()
 }
-function hit(i,time,notes=1,preview=null,voice=null){
+function hit(i,time,notes=1,preview=null,voice=null,gap=90/s.bpm){
  let a=audio(),start=time||a.currentTime,tr=voice||s.tracks[i]
  if(preview===null&&i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
  let {t,k,v}=tr||{t:-1,k:[50,50,0],v:75},gain=a.createGain(),src,amp=volume*v/100*(.3+k[1]/100),tune=2**((k[0]-50)/80),dur=[.45,.18,.08,.32,.14,.27,.26,.6][t]||.035;dur*=.4+k[2]/70
  if(tr){
    const key=preview??Sounds.id(tr,s.genre)
-   const sampled=Sounds.play(a,key,start,t,notes,tune,amp,dur,gain)
+   const sampled=Sounds.play(a,key,start,t,notes,tune,amp,dur,gain,gap)
    if(sampled){
      if(time!==undefined){voices.add(sampled);sampled.onended=()=>voices.delete(sampled)}
      return
@@ -157,7 +157,19 @@ function hit(i,time,notes=1,preview=null,voice=null){
  src=a.createOscillator();src.type=t===3||t===6?'triangle':'sine';let hz=t<0?1180:[155,0,0,65.406,0,210,261.6,784][t]*tune*2**((notes-1)/12)
  src.frequency.setValueAtTime(hz,start);if(t===0||t===5)src.frequency.exponentialRampToValueAtTime(hz*.29,start+.07);src.connect(gain);amp*=t===0?1.2:t<0?.4:.65
  }
- gain.connect(Sounds.output(a));gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);if(time!==undefined){voices.add(src);src.onended=()=>voices.delete(src)}src.start(start);src.stop(start+dur+.003)
+ gain.connect(Sounds.output(a))
+ if(t===3||t===6||t===7){
+   const env=Sounds.envelope(t,'synth',dur,gap)
+   Sounds.shape(gain.gain,start,amp*.72,env,true)
+   dur=env.end
+ }else{
+   // Keep drum transients and the metronome crisp.
+   gain.gain.setValueAtTime(0,start)
+   gain.gain.linearRampToValueAtTime(amp,start+.003)
+   if(t>=0)gain.gain.linearRampToValueAtTime(amp*.35,start+dur*.22)
+   gain.gain.exponentialRampToValueAtTime(.0001,start+dur)
+ }
+ if(time!==undefined){voices.add(src);src.onended=()=>voices.delete(src)}src.start(start);src.stop(start+dur+.003)
 }
 let last=-1
 function mark(n,index,repeat){
@@ -178,6 +190,20 @@ function mark(n,index,repeat){
  updateLocation(n,repeat)
  $('state').textContent=n<0?'Count in '+(5+Math.floor(n/4)):rec?'Recording':part().role+' · '+(repeat+1)+'/'+s.order[index].times
 }
+function noteGap(index,repeat,n,i){
+ const limit=s.tracks[i].t===3?4:8
+ let bars=Arrangement.pattern(s,index).bars
+ for(let offset=1;offset<limit;offset++){
+   n++
+   if(n===bars.length*16){
+     if(!rec)[index,repeat]=Arrangement.nextPosition(s,index,repeat,loopPart)
+     bars=Arrangement.pattern(s,index).bars
+     n=0
+   }
+   if(bars[Math.floor(n/16)][i][n%16])return offset*15/s.bpm
+ }
+ return limit*15/s.bpm
+}
 function tick(){
  let a=ctx
  while(next<a.currentTime+.055){
@@ -189,13 +215,32 @@ function tick(){
  }
  const index=playIndex,repeat=pass
  if(n%4===0&&(n<0||s.click))hit(-1,next)
- if(n>=0)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{if(r[n%16])hit(i,next,r[n%16])})
+ if(n>=0)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{
+   if(!r[n%16])return
+   const t=s.tracks[i].t
+   hit(i,next,r[n%16],null,null,t===3||t===6?noteGap(index,repeat,n,i):undefined)
+ })
  setTimeout(()=>{if(epoch===stamp&&playing)mark(n,index,repeat)},Math.max(0,(next-a.currentTime)*1000))
  next+=15/s.bpm;step++
  }
 }
 function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silencePlayback();if(rec){rec=false;save()}$('record').classList.remove('armed');$('state').textContent='Paused';draw();return}
- playIndex=s.cursor;playing=true;next=audio().currentTime+.04;draw();timer=setInterval(tick,20);tick()}
+ playIndex=s.cursor
+ playing=true
+ const context=audio(),stamp=epoch
+ draw()
+ const begin=()=>{
+   if(!playing||epoch!==stamp)return
+   next=context.currentTime+.04
+   timer=setInterval(tick,20)
+   tick()
+ }
+ // A new kit may still be decoding. Keep Stop responsive and bound the wait offline.
+ const pending=Sounds.ready(s)
+ if(!pending)return begin()
+ $('state').textContent='Loading sounds'
+ Promise.race([pending,new Promise(resolve=>setTimeout(resolve,500))]).then(begin)
+}
 function stopSong(){if(playing)toggle();heardPass=0;pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
 function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
 // Each pad keeps its own lane, created on the first recorded hit.
@@ -204,7 +249,7 @@ const padTypes=[0,1,2,7,4,5,7,6,0,1,2,3,4,5,1,7]
 const extras={0:'kick_bap',1:'rim',2:'hat_open',3:'clave',12:'snap',13:'tom_high',14:'sn_room',15:'cowbell'}
 const primary=[8,9,10,11,4,5,7,6]
 const slotOf=tr=>tr.slot??primary[tr.t]
-const trackName=tr=>tr.slot===undefined&&!(tr.t===6&&tr.sample)?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
+const trackName=tr=>tr.sample==='synth'||(tr.slot===undefined&&!(tr.t===6&&tr.sample))?types[tr.t]:Sounds.names[Sounds.id(tr,s.genre)]
 function padBank(){
  const used=new Set(s.tracks.map(tr=>Sounds.id(tr,s.genre)))
  const bank=[]
@@ -215,6 +260,7 @@ function padBank(){
      tr.slot=slot
      tr.sample=[extras[slot],...Sounds.choices(tr.t)].find(id=>id!=='synth'&&!used.has(id))||extras[slot]
    }else if(i<0&&s.kit)tr.sample=Sounds.defaultId(tr,s.kit)
+   if(i<0&&s.synthPads)tr.sample='synth'
    const key=Sounds.id(tr,s.genre)
    used.add(key)
    bank[slot]={i,tr,key}
@@ -225,7 +271,7 @@ function drawPads(){
  const rack=$('pads')
  const markup=padBank().map(({tr,key},slot)=>{
    Sounds.load(key)
-   const label=Sounds.names[key]
+   const label=key==='synth'?types[tr.t]:Sounds.names[key]
    return `<button class="pad" aria-label="Play ${label}" style="--c:${colors[tr.t]}" onpointerdown="if(event.button===0)pad(${slot})" onclick="if(event.detail===0)pad(${slot})"><small>${padKeys[slot]}</small>${icon(symbols[tr.t])}<b>${label}</b></button>`
  }).join('')
  if(markup!==rack.lastMarkup){rack.innerHTML=markup;rack.lastMarkup=markup}
@@ -277,6 +323,7 @@ function togglePads(){
 }
 function useKit(genre){
  change(()=>{
+   delete s.synthPads
    s.kit=genre
    for(const tr of s.tracks)if(tr.slot===undefined)tr.sample=Sounds.defaultId(tr,genre)
  })
@@ -319,7 +366,7 @@ function assignSample(slot,key){
 }
 function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads. New sounds get their own tracks. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i&&t.slot===undefined)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
-function add(i){change(()=>{const tr=track(i);if(s.kit)tr.sample=Sounds.defaultId(tr,s.kit);sel=appendTrack(tr)});hit(sel);modal.close()}
+function add(i){change(()=>{const tr=track(i);if(s.synthPads)tr.sample='synth';else if(s.kit)tr.sample=Sounds.defaultId(tr,s.kit);sel=appendTrack(tr)});hit(sel);modal.close()}
 function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
@@ -598,6 +645,14 @@ function managePart(){
   ${s.order.length>1?btn('Remove segment','arrange(()=>Arrangement.remove(s))'):''}
   </div>`)
 }
+const sampleSwitch=$('useSamples')
+sampleSwitch.checked=true
+try{sampleSwitch.checked=localStorage.studioSamples!=='off'}catch{}
+sampleSwitch.onchange=()=>{
+  const enabled=sampleSwitch.checked
+  try{localStorage.studioSamples=enabled?'on':'off'}catch{}
+  toast(enabled?'New music will use samples':'New music will use synths')
+}
 let genreLocked=false
 function toggleGenreLock(){
   genreLocked=!genreLocked
@@ -680,6 +735,10 @@ function previewForm(){
   $('formTime').textContent=spec[0]+' BPM · '+total+' bars · '+Math.round(total*240/spec[0])+'s'
 }
 function loadArrangement(song,resume){
+  if(!sampleSwitch.checked){
+    song.synthPads=true
+    for(const tr of song.tracks)tr.sample='synth'
+  }
   if(!song.preset)song.backdrop??=nextBackdrop(song.genre)
   arrange(()=>{
     s=song

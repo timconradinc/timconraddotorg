@@ -343,3 +343,16 @@ select option{background:#15252d;color:var(--ink)}
 }
 :is(#studio,#draftArt)[data-backdrop="1"]{--filter:none}
 #studio[data-scene]:not([data-scene=""]){--filter:none;--lamp:#ffc16b}
+
+.sample-switch{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding-inline:7px;cursor:pointer}
+#useSamples{appearance:none;margin:0;padding:3px;width:36px;height:22px;border:1px solid #ca9f78;border-radius:20px;background:#29160f;cursor:pointer}
+#useSamples:before{content:"";display:block;width:14px;height:14px;background:#ffe2bd;border-radius:50%;box-shadow:0 1px 3px #160600}
+#useSamples:checked{background:#087866;border-color:#67e6ca}
+#useSamples:checked:before{transform:translateX(14px);background:#fff9df}
+#useSamples:focus-visible{outline:3px solid #ffc253;outline-offset:3px}
+@media(max-width:600px){
+ .title .genre-tools{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:5px}
+ .genre-tools #genre{grid-column:2/4;width:100%}
+ .sample-switch{grid-column:1/3;justify-content:flex-start;padding:0}
+ .genre-tools #rollSong{grid-column:3/5;width:100%}
+}
