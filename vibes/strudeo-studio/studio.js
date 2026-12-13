@@ -11,7 +11,7 @@ function before(){undo.push(structuredClone(s));if(undo.length>80)undo.shift();r
 function change(f){before();f();draw();save()}
 function historyMove(forward){let a=forward?redo:undo;if(!a.length)return;stopSong();(forward?undo:redo).push(s);s=a.pop();draw();save()}
 $('genre').innerHTML=options(genres);$('section').innerHTML=options(Arrangement.roles)
-$('genre').onchange=()=>change(()=>s.genre=$('genre').value)
+$('genre').onchange=()=>resetType($('genre').value,playing&&!rec)
 $('section').onchange=()=>change(()=>part().role=$('section').value)
 $('voice').onchange=()=>{sel=$('voice').selectedIndex;instrument()}
 function tempo(n){change(()=>s.bpm=Math.min(220,Math.max(45,Math.round(+$('bpm').value+n)||120)))}
@@ -110,11 +110,12 @@ function mixer(){show('Mixer',s.tracks.map(({t,v},i)=>`<div class="row">${icon(s
 function renameSong(){show('Rename song','<input maxlength="48" id="nameInput" value="'+esc(s.name)+'">'+btn('Another name','newName()')+btn('Save','renameDone()'))}
 function newName(){$('nameInput').value=pick(names.filter(n=>n!==$('nameInput').value))}
 function renameDone(){change(()=>s.name=$('nameInput').value.trim()||s.name);modal.close()}
-function randomize(g=s.genre,example=false){
+function randomize(example=false){
+ const g=s.genre
  let d=genres.indexOf(g)
  change(()=>{
  Arrangement.unlink(s)
- s.genre=g
+
  part().bars[bar]=s.tracks.map(({t})=>range(16).map(j=>{
  let chance=[j%4===0?.94:.11,[4,12].includes(j)?.98:.055,j%2===0?.91:.16,j%4===0?.72:.12,.12,.1,.18,.08][t]
  if(t===0&&[0,4,5,6,10].includes(d))chance=[0,6,8,11].includes(j)?.96:.06
@@ -152,7 +153,7 @@ function classicalPreset(){
   toggle()
   toast('Ode to Joy · Undo restores your song')
 }
-function explore(){show('Explore',btn('Song templates','templates()')+'<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(s.genre,true)')+'<h3>Generate by song type</h3>'+genres.map((n,i)=>btn(n,'randomize(genres['+i+'])')).join(''))}
+function explore(){show('Explore',btn('Song templates','templates()')+'<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(true)')+'<h3>Generate a whole song</h3><p>Replaces all sections. Undo restores your song.</p>'+genres.map((n,i)=>btn(n,'resetType(genres['+i+'],true)')).join(''))}
 function codeView(){
  const songBars=Arrangement.flatten(s)
  let lines=s.tracks.map(({t,m,solo},i)=>{
@@ -237,15 +238,35 @@ function templates(){
   $('stylePick').value=s.genre
   previewForm()
 }
+let previewSizes
 function previewForm(){
-  const spec=Arrangement.catalog[$('stylePick').value],form=spec[$('formPick').value]
-  $('formPreview').innerHTML=[...form].map(letter=>'<span>'+Arrangement.labels[letter]+'</span>').join('')
-  $('formTime').textContent=spec[0]+' BPM · '+form.length*2+' bars · '+Math.round(form.length*480/spec[0])+'s'
+  const type=$('stylePick').value,form=Number($('formPick').value)
+  const spec=Arrangement.catalog[type],letters=[...spec[form]]
+  previewSizes=Arrangement.lengths(type,form,Arrangement.total(s))
+  const total=letters.reduce((n,l)=>n+previewSizes[l],0)
+  $('formPreview').innerHTML=letters.map(l=>'<span>'+Arrangement.labels[l]+' · '+previewSizes[l]+(previewSizes[l]===1?' bar':' bars')+'</span>').join('')
+  $('formTime').textContent=spec[0]+' BPM · '+total+' bars · '+Math.round(total*240/spec[0])+'s'
+}
+function loadArrangement(song,resume){
+  arrange(()=>{
+    s=song
+    sel=playIndex=0
+    loopPart=replace=false
+    $('loopMode').value='Song'
+  })
+  if(resume)toggle()
+}
+function resetType(type,resume){
+  const form=pick([1,2])
+  const sizes=Arrangement.lengths(type,form,Arrangement.total(s))
+  const song=Arrangement.template(fresh(s.id),type,form,true,sizes)
+  song.name=s.name
+  loadArrangement(song,resume)
+  toast(type+' · '+Arrangement.total(s)+' bars · Undo to restore')
 }
 function useForm(playable){
   const type=$('stylePick').value,form=Number($('formPick').value)
-  arrange(()=>{s=Arrangement.template(fresh(s.id+1),type,form,playable);sel=0})
-  if(playable)toggle()
+  loadArrangement(Arrangement.template(fresh(s.id+1),type,form,playable,previewSizes),playable)
 }
 
 draw();save();wave('scope','#22daaf',1)

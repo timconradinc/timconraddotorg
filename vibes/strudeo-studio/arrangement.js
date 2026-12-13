@@ -90,7 +90,26 @@ const Arrangement = (() => {
     set(4,rhythm,i=>notes[(root+[0,2,1,3,2,1,0][i])%notes.length])
     return rows
   }
-  function template(song,type,form,playable){
+  // Pick once per role so all linked occurrences share a length.
+  function lengths(type,form,previousTotal=0){
+    const letters=[...catalog[type][form]]
+    const short=Number(form)===2
+    const sizes={}
+    const core=letters.find(c=>'VCTJDHA'.includes(c))||letters[1]
+    for(const c of new Set(letters)){
+      const small='IOKLXBPUWE'.includes(c)
+      sizes[c]=pick(small?(short?[1,2]:[2,4]):(short?[2,4]:[4,8]))
+    }
+    const total=()=>letters.reduce((sum,c)=>sum+sizes[c],0)
+    // Ensure a new duration in bars even when two genres share a form.
+    const choices=(short?[2,3,4]:[4,6,8]).filter(n=>{
+      const candidate=total()+(n-sizes[core])*letters.filter(c=>c===core).length
+      return candidate!==previousTotal && letters.some(c=>c!==core&&sizes[c]!==n)
+    })
+    if(!letters.some(c=>sizes[c]!==sizes[core])||total()===previousTotal)sizes[core]=pick(choices)
+    return sizes
+  }
+  function template(song,type,form,playable,sizes=lengths(type,form)){
     const spec=catalog[type]
     song.genre=type
     song.bpm=spec[0]
@@ -100,7 +119,7 @@ const Arrangement = (() => {
     const ids={}
     song.order=[...spec[form]].map(letter=>{
       if(!ids[letter]){
-        const bars=[0,1].map(b=>playable?compose(type,letter,b):empty(5))
+        const bars=range(sizes[letter]).map(b=>playable?compose(type,letter,b):empty(5))
         ids[letter]=store(song,{role:labels[letter],bars})
       }
       return {key:ids[letter],times:1}
@@ -122,6 +141,5 @@ const Arrangement = (() => {
     }
     return o
   }
-  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,template,validate}
+  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,lengths,template,validate}
 })()
-

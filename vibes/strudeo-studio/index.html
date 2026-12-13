@@ -37,15 +37,46 @@ dialog .actions{display:flex;flex-wrap:wrap;gap:6px}
 dialog .actions button{margin:0}
 dialog .field{display:flex;align-items:center;justify-content:space-between;gap:10px}
 @media(max-width:700px){.arrange-head h2{width:100%}.arrange-head .end{margin-left:0}.arrange-head small{order:4}.arrange-foot small{order:5;width:100%}.arrangement button{padding-inline:9px}.arrange-foot label{margin:0}.arrange-foot{gap:5px}}
+
+.performance{position:sticky;top:0;z-index:5;padding:6px 0;background:var(--bg)}
+.performance .pad-rack{display:flex;gap:16px;align-items:center;margin:8px 0 0;padding:10px 15px}
+.pad-rack>.row{flex-direction:column;align-items:flex-start;gap:5px}
+.pad-rack h2{font-size:16px}
+.pad-rack button.light{height:30px;font-size:13px;padding:0 8px}
+.pad-rack .pads{flex:1;min-width:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);overflow-x:auto;margin:0;gap:7px;scrollbar-width:thin}
+.pad-rack .pad{display:flex;gap:7px;height:68px;flex-direction:column;padding:0}
+.pad-rack .pad svg{width:21px;height:21px}
+.pad-rack .pad small{top:5px;left:6px;font-size:11px}
+.extras{display:block}
+#toast{z-index:10}
+html{scroll-padding-top:210px}
+@media(max-width:820px){
+.performance .pad-rack{padding:7px;gap:6px}
+.pad-rack h2,.pad-rack .light span,.pad-rack .pad small{display:none}
+.pad-rack .pads{grid-auto-columns:minmax(56px,1fr);gap:5px}
+.pad-rack .pad{font-size:12px;height:58px;gap:3px}
+.performance .transport{min-height:0;padding:9px;gap:6px}
+html{scroll-padding-top:200px}
+}
+@media(max-height:530px){
+.performance .transport{flex-wrap:nowrap;overflow-x:auto;min-height:0;padding:5px 10px}
+.performance .transport>*{flex-shrink:0}
+.performance .scope,.performance .divider,.performance .volume,.pad-rack h2,.pad-rack .pad svg,.pad-rack .pad small{display:none}
+.performance .pad-rack{padding:4px;margin-top:4px}
+.pad-rack .pad{height:36px}
+html{scroll-padding-top:125px}
+}
 </style></head>
 <body><header><div class="wrap head row"><div class="brand"><b><i data-lucide="audio-lines"></i></b>Strudel Studio</div>
 <nav><button class="active" onclick="window.scrollTo(0,0)"><i data-lucide="panels-top-left"></i>Studio</button><button onclick="explore()"><i data-lucide="compass"></i>Explore</button><button onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
 <div class="tools"><span class="saved row" id="saved"></span><button class="icon" aria-label="Toggle theme" onclick="theme()"><i data-lucide="moon"></i></button><button class="solid" onclick="files()"><i data-lucide="download"></i>Export</button></div></div></header>
-<main class="wrap"><div class="row title"><h1 id="song"></h1><button class="icon sub" onclick="renameSong()" title="Rename song"><i data-lucide="pencil"></i></button><button class="icon sub" title="Song menu" onclick="files()"><i data-lucide="ellipsis"></i></button><span class="end sub">Song type</span><select id="genre" aria-label="Song type"></select></div>
-<div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
+<main class="wrap"><div class="row title"><h1 id="song"></h1><button class="icon sub" onclick="renameSong()" title="Rename song"><i data-lucide="pencil"></i></button><button class="icon sub" title="Song menu" onclick="files()"><i data-lucide="ellipsis"></i></button><span class="end sub">Song type</span><select id="genre" title="Generate a new arrangement for this song type. Undo restores the previous song." aria-label="Song type"></select></div>
+<div class="performance"><div class="transport row"><div class="row"><button id="play" title="Play or pause (Space)" onclick="toggle()"></button><button title="Stop" onclick="stopSong()"><i data-lucide="square" style="fill:currentColor;width:15px"></i></button><button title="Record pads" id="record" onclick="arm()"></button></div><div class="divider"></div>
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>
 <div class="row"><button id="click" onclick="change(()=>s.click=!s.click)"></button><div class="beats"><i></i><i></i><i></i><i></i></div></div><canvas class="scope" id="scope" width="420" height="84"></canvas><label class="row volume"><i data-lucide="volume-2"></i><input type="range" value="72" aria-label="Master volume" oninput="volume=this.value/100"></label></div>
+<section class="panel pad-rack"><div class="row"><h2>Drum pads</h2><button class="light" aria-label="Recording options" onclick="recordOptions()"><i data-lucide="settings-2"></i><span>Recording</span></button></div><div class="pads" id="pads"></div></section>
+</div>
 <section class="panel arrangement" aria-label="Song arrangement">
 <div class="row arrange-head"><h2>Arrangement</h2><small id="lengthInfo"></small>
 <button class="light end" onclick="templates()"><i data-lucide="layout-template"></i>Song templates</button>
@@ -60,5 +91,5 @@ dialog .field{display:flex;align-items:center;justify-content:space-between;gap:
 </div></section>
 <section class="panel"><div class="row top"><h2>Sequencer</h2><select id="section" aria-label="Song section"></select><div class="tools end"><button id="undo" class="icon sub" title="Undo" onclick="historyMove(0)"><i data-lucide="undo-2"></i></button><button id="redo" class="icon sub" title="Redo" onclick="historyMove(1)"><i data-lucide="redo-2"></i></button><button class="light" onclick="mixer()"><i data-lucide="sliders-vertical"></i><span class="hideSmall">Mixer</span></button><button class="light" title="Clear all bars (undoable)" onclick="clearAll()"><i data-lucide="eraser"></i>Clear</button><button class="green" onclick="randomize()"><i data-lucide="dices"></i>Randomize</button></div></div>
 <div id="grid" class="grid"></div><div class="row foot"><button class="add" onclick="addTrack()"><i data-lucide="plus"></i>Add instrument</button><button class="end icon" onclick="go(-1)" title="Previous bar"><i data-lucide="chevron-left"></i></button><span id="bar" class="bar"></span><button class="icon" onclick="go(1)" title="Next bar"><i data-lucide="chevron-right"></i></button><button class="icon" title="Clear current bar only" aria-label="Clear current bar only" onclick="clearBar()"><i data-lucide="eraser"></i></button><button title="Duplicate bar" class="light" onclick="extend(true)"><i data-lucide="copy"></i><span class="hideSmall">Duplicate bar</span></button><button class="light" title="Add empty bar" onclick="extend(false)"><i data-lucide="plus"></i>Add bar</button></div></section>
-<div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section><section class="panel"><div class="row"><h2>Drum pads</h2><button class="end light" onclick="recordOptions()"><i data-lucide="settings-2"></i>Recording</button></div><div class="pads" id="pads"></div></section></div></main>
+<div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section></div></main>
 <dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js"></script><script src="arrangement.js"></script><script src="studio.js"></script></body></html>
