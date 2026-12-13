@@ -126,6 +126,37 @@ const Arrangement = (() => {
     })
     return song
   }
+  // Reuse the genre's rhythmic anchors and pitch set for local variations.
+  function vary(song,feel){
+    unlink(song)
+    const p=pattern(song)
+    const letter=Object.keys(labels).find(k=>labels[k]===p.role)
+    const pitches=[...catalog[song.genre][6]].map(n=>parseInt(n,16)+1)
+    const offset=pick([1,2,3])
+    p.bars=p.bars.map((bar,b)=>{
+      const reference=compose(song.genre,letter,b)
+      return song.tracks.map(({t},i)=>{
+        const rowIndex=[0,1,2,3,6].indexOf(t)
+        const base=reference[rowIndex]||[]
+        const melodic=t===3||t===6
+        const row=bar[i].some(Boolean)?bar[i].slice():Array.from(base.length?base:bar[i])
+        if(feel==='original')return base.length?base.slice():row
+        if(feel==='light'){
+          let hits=0
+          return row.map(n=>n&&hits++%2===0?n:0)
+        }
+        if(feel==='lift'){
+          // Keep existing hits and fill in offbeats using the current scale.
+          const positions=t===2?[2,6,10,14]:t===6?[2,10]:t===3?[6,14]:[]
+          for(const j of positions)if(!row[j])row[j]=melodic?pitches[(b+offset+j)%pitches.length]:1
+          if(t===0&&catalog[song.genre][3])row[0]=1
+          return row
+        }
+        if(!melodic)return row
+        return row.map(n=>n?pitches[(Math.max(0,pitches.indexOf(n))+offset)%pitches.length]:0)
+      })
+    })
+  }
   function validate(o){
     const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
     const check=v=>{if(!v)throw Error('Invalid studio project')}
@@ -141,5 +172,5 @@ const Arrangement = (() => {
     }
     return o
   }
-  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,lengths,template,validate}
+  return {catalog,labels,roles,single,pattern,uses,insert,unlink,move,remove,total,flatten,nextPosition,lengths,template,vary,validate}
 })()

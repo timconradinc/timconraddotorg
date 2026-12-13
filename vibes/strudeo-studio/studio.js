@@ -52,6 +52,12 @@ function instrument(){
  })
 }
 function audio(){if(!ctx)ctx=new AudioContext();if(ctx.state==='suspended')ctx.resume();return ctx}
+const voices=new Set()
+function silencePlayback(){
+  if(!ctx)return
+  for(const src of voices)src.stop(ctx.currentTime)
+  voices.clear()
+}
 function hit(i,time,notes=1){
  let a=audio(),start=time||a.currentTime,tr=s.tracks[i]
  if(i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
@@ -63,10 +69,11 @@ function hit(i,time,notes=1){
  src=a.createOscillator();src.type=t===3||t===6?'triangle':'sine';let hz=t<0?1180:[155,0,0,65.406,0,210,261.6,784][t]*tune*2**((notes-1)/12)
  src.frequency.setValueAtTime(hz,start);if(t===0||t===5)src.frequency.exponentialRampToValueAtTime(hz*.29,start+.07);src.connect(gain);amp*=t===0?1.2:t<0?.4:.65
  }
- gain.connect(a.destination);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);src.start(start);src.stop(start+dur+.003)
+ gain.connect(a.destination);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(amp,start+.003);gain.gain.exponentialRampToValueAtTime(.0001,start+dur);if(time!==undefined){voices.add(src);src.onended=()=>voices.delete(src)}src.start(start);src.stop(start+dur+.003)
 }
 let last=-1
 function mark(n,index,repeat){
+ heardPass=repeat
  if(s.cursor!==index){s.cursor=index;bar=0;draw()}
  last=n;document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));let j=n%16
  if(n>=0){
@@ -75,6 +82,7 @@ function mark(n,index,repeat){
  $('pos').textContent=[bar+1,Math.floor(j/4)+1,j%4+1].map(n=>String(n).padStart(2,'0')).join('.')
  }
  document.querySelectorAll('.beats i').forEach((e,i)=>e.classList.toggle('lit',i===Math.floor((j+16)%16/4)))
+ updateLocation(n,repeat)
  $('state').textContent=n<0?'Count in '+(5+Math.floor(n/4)):rec?'Recording':part().role+' · '+(repeat+1)+'/'+s.order[index].times
 }
 function tick(){
@@ -93,9 +101,9 @@ function tick(){
  next+=15/s.bpm;step++
  }
 }
-function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;if(rec){rec=false;save()}$('record').classList.remove('armed');$('state').textContent='Paused';draw();return}
+function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silencePlayback();if(rec){rec=false;save()}$('record').classList.remove('armed');$('state').textContent='Paused';draw();return}
  playIndex=s.cursor;playing=true;next=audio().currentTime+.04;draw();timer=setInterval(tick,20);tick()}
-function stopSong(){if(playing)toggle();pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
+function stopSong(){if(playing)toggle();heardPass=0;pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
 function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
 function pad(i){if(!s.tracks[i])return;hit(i);let el=$('pads').children[i];el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),130)
  if(rec&&last>=0){let n=(step+Math.round((ctx.currentTime-next)*s.bpm/15)+part().bars.length*16)%(part().bars.length*16);part().bars[Math.floor(n/16)][i][n%16]=1;draw()}}
@@ -182,16 +190,30 @@ document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagN
 
 const part=()=>Arrangement.pattern(s)
 let pass=0,loopPart=false,playIndex=0
+let heardPass=0
+function updateLocation(n,repeat){
+  const i=s.cursor,entry=s.order[i],p=part()
+  const label=playing?(rec?'Recording':'Playing'):'Editing'
+  const title=label+' · '+(i+1)+'/'+s.order.length+' '+p.role
+  const info='Bar '+(bar+1)+'/'+p.bars.length+(entry.times>1?' · Repeat '+(repeat+1)+'/'+entry.times:'')
+  if($('where').textContent!==title)$('where').textContent=title
+  if($('measure').textContent!==info)$('measure').textContent=info
+  const active=$('parts').children?.[i]
+  const progress=playing&&n>=0?(repeat*p.bars.length*16+n+1)/(entry.times*p.bars.length*16):0
+  active?.style.setProperty('--progress',100*progress+'%')
+}
 function drawOrder(){
   const total=Arrangement.total(s),uses=Arrangement.uses(s)
   $('lengthInfo').textContent=total+' bar'+(total===1?'':'s')+' · '+Math.round(total*240/s.bpm)+'s'
   $('sharing').textContent=uses>1?'Linked · edits affect '+uses+' positions':'Independent'
   $('parts').innerHTML=s.order.map(({key,times},i)=>{
     const {role,bars}=s.patterns[key],active=i===s.cursor
-    return `<button class="segment" style="--part:${colors[(key-1)%colors.length]}" onclick="selectPart(${i})" aria-pressed="${active}">
+    return `<button class="segment ${active&&playing?'running':''}" title="Stop and edit ${role} · position ${i+1}" style="--part:${colors[(key-1)%colors.length]}" onclick="selectPart(${i})" aria-pressed="${active}">
     <b>${i+1} · ${role}${Arrangement.uses(s,i)>1?icon('link'):''}</b>
     <small>${bars.length} bar${bars.length===1?'':'s'}${times>1?' × '+times:''}${active&&playing?icon('audio-lines'):''}</small></button>`
   }).join('')
+  $('jump').textContent=playing?'Stop & edit':'Go to editor'
+  updateLocation(last,heardPass)
   const lane=$('parts'),el=lane.children?.[s.cursor]
   if(el){
     const x=el.getBoundingClientRect(),box=lane.getBoundingClientRect()
@@ -200,9 +222,24 @@ function drawOrder(){
 }
 function fromStart(){stopSong();loopPart=false;$('loopMode').value='Song';s.cursor=0;toggle()}
 function selectPart(i){
-  const resume=playing&&!rec
-  stopSong();s.cursor=i;draw();save()
-  if(resume)toggle()
+  const keep=i===s.cursor
+  const targetBar=keep?bar:0, targetPass=keep?heardPass:0
+  stopSong()
+  s.cursor=playIndex=i
+  bar=targetBar
+  step=bar*16
+  pass=heardPass=Math.min(targetPass,s.order[i].times-1)
+  $('pos').textContent=String(bar+1).padStart(2,'0')+'.01.01'
+  $('state').textContent='Editing '+part().role
+  draw();save()
+  const editor=$('editor')
+  if(editor.getBoundingClientRect){
+    const pinned=document.querySelector('.performance').offsetHeight
+    const tools=document.querySelector('.arrange-foot')
+    const anchor=window.innerHeight-pinned>tools.offsetHeight+180?tools:editor
+    const y=anchor.getBoundingClientRect().top-pinned-8
+    window.scrollBy({top:y,behavior:'instant'})
+  }
 }
 function arrange(fn){
   stopSong()
@@ -217,8 +254,26 @@ function newSegment(){
   show('New segment','<p>Insert an empty segment after '+part().role+'.</p><div class="actions">'+Arrangement.roles.map((role,i)=>btn(role,'insertPart(&quot;new&quot;,Arrangement.roles['+i+'])')).join('')+'</div><h3>Reuse an existing segment</h3><label class="field">Source<select id="reuse">'+s.order.map(({key},i)=>'<option value="'+i+'" '+(i===s.cursor?'selected':'')+'>'+(i+1)+' · '+s.patterns[key].role+'</option>').join('')+'</select></label><div class="actions">'+btn('Clone independently','reusePart(false)')+btn('Link edits','reusePart(true)')+'</div>')
 }
 function reusePart(link){insertPart(link?'link':'clone',null,Number($('reuse').value))}
+function variationMenu(){
+  if(playing)selectPart(s.cursor)
+  const choices=[
+    ['light','Simplify','Thin out the hits and notes.'],
+    ['lift','Add energy','Fill in offbeats and add movement.'],
+    ['melody','Change melody','Move bass and synth notes within the song scale.'],
+    ['original','Use genre pattern','Rebuild this section using the song type.']
+  ]
+  show('Vary '+part().role,'<p>'+s.genre+' · '+s.bpm+' BPM · All bars in this section</p>'+
+    (Arrangement.uses(s)>1?'<p>This occurrence will become independent. Other linked sections stay unchanged.</p>':'')+
+    choices.map(([kind,title,detail])=>`<button class="light variation" onclick="varyPart('${kind}')">${title}<small>${detail}</small></button>`).join(''))
+}
+function varyPart(kind){
+  const target=bar
+  arrange(()=>{Arrangement.vary(s,kind);bar=target;step=bar*16})
+  toast(part().role+' updated · '+s.genre+' · Undo to restore')
+}
 function managePart(){
-  if(playing)toggle()
+  if(playing)selectPart(s.cursor)
+  pass=heardPass=0
   const i=s.cursor, entry=s.order[i]
   show('Edit '+part().role,`<label class="field">Repeat count<select onchange="change(()=>s.order[s.cursor].times=Number(this.value))">${range(16).map(j=>'<option '+(entry.times===j+1?'selected':'')+'>'+(j+1)+'</option>').join('')}</select></label>
   <p class="sub">Repeat counts belong to this position. Linked positions share the same music and section name.</p>
