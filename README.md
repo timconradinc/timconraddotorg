@@ -17,7 +17,7 @@ Commit and push both files to main. The game loads settings.json relative to its
 The [Vibes studio](https://timconrad.org/vibes/strudeo-studio/) mirrors the [standalone browser build](https://github.com/timconradinc/strudel-studio/tree/main/web/dist). From the site repository root with a sibling studio checkout, run
 
 ```sh
-cp ../strudel-studio/web/dist/* vibes/strudeo-studio/
+cp -R ../strudel-studio/web/dist/. vibes/strudeo-studio/
 diff -qr ../strudel-studio/web/dist vibes/strudeo-studio
 ```
 

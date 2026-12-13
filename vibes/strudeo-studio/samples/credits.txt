@@ -1,0 +1,38 @@
+Strudel Studio sample credits
+
+VCSL by Versilian Studios and contributors, CC0 1.0
+https://github.com/sgossner/VCSL
+https://creativecommons.org/publicdomain/zero/1.0/
+Sample map from https://github.com/felixroos/dough-samples
+
+Files starting with gm_ are FluidR3 GM by Frank Wen, rendered by the MIDI.js Soundfonts project, CC BY 3.0 US.
+https://github.com/gleitz/midi-js-soundfonts
+https://creativecommons.org/licenses/by/3.0/us/
+
+Audio converted to mono 32 kHz WAV, trimmed, normalized and faded.
+
+bassdrum1.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v2_rr1_Sum.wav
+cajon.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Cajon/Cajon_hit1_f_rr1.wav
+snare_modern.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%201/Snare2_HitNS_v2_rr1_Mid.wav
+snare_hi.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/Hi/RopeSnare_hi_sn_Main_vl1_rr1.wav
+snare_low.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Rope%20Tension/Low/RopeSnare_low_ns_Main_vl1_rr2.wav
+hihat.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_Close_rr1_Mid.wav
+clap.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Claps/Clap_rr1.wav
+tom_stick.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Tom%201/Stick/TomH_HitS_v2_rr1_Mid.wav
+cowbell.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Cowbells/Cowbell1_Hit_v2_rr1_Mid.wav
+agogo.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Agogo%20Bells/Agogo_High_v1_rr1_Mid.wav
+cabasa.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Cabasa/Cabasa1_Hit_rr1_Mid.wav
+conga.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Membranophones/Struck%20Membranophones/Conga/Conga_HitFM_v1_rr1_Sum.wav
+shaker_small.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerDouble_Down_rr1.wav
+tambourine.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Tambourine%201/Tamb1_Hit_v1_rr1_Mid.wav
+clavisynth.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Electrophones/TX81Z/Clavisynth/Clavisynth_C2_vl3.wav
+fmpiano.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Electrophones/TX81Z/FM%20Piano/FMPiano_C4_vl3.wav
+steinway.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/Sus/JHPiano_Sus_Close_C4_vl4_rr1.wav
+harp.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_B3_mf1.wav
+organ_full.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Aerophones/Edge-blown%20Aerophones/Renaissance%20Organ/Full/RenOrgan_Full_Room_C4_rr1.wav
+marimba.wav https://raw.githubusercontent.com/sgossner/VCSL/master/Idiophones/Struck%20Idiophones/Marimba/Marimba_hit_Outrigger_C4_soft_01.wav
+gm_acoustic_bass.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_bass-mp3/C2.mp3
+gm_electric_bass_finger.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_bass_finger-mp3/C2.mp3
+gm_synth_bass_1.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/synth_bass_1-mp3/C2.mp3
+gm_acoustic_guitar_steel.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/acoustic_guitar_steel-mp3/C4.mp3
+gm_electric_guitar_clean.wav https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/electric_guitar_clean-mp3/C4.mp3

@@ -16,6 +16,7 @@ $('section').onchange=()=>change(()=>part().role=$('section').value)
 $('voice').onchange=()=>{sel=$('voice').selectedIndex;instrument()}
 function tempo(n){change(()=>s.bpm=Math.min(220,Math.max(45,Math.round(+$('bpm').value+n)||120)))}
 function draw(){
+ Sounds.warm(s)
  bar=Math.min(bar,part().bars.length-1);sel=Math.min(sel,s.tracks.length-1)
  $('song').textContent=s.id+' - '+s.name;$('genre').value=s.genre;$('bpm').value=s.bpm;$('section').value=part().role;drawOrder()
  $('click').innerHTML=icon('timer')+(s.click?'Click on':'Click off');$('click').title='Metronome click';$('click').classList.toggle('active',s.click)
@@ -24,7 +25,7 @@ function draw(){
  const groups=f=>range(4).map(g=>'<div class="group">'+range(4).map(j=>f(g*4+j)).join('')+'</div>').join('')
  $('grid').innerHTML='<div class="line numbers"><div></div>'+groups(j=>'<span data-step="'+j+'">'+(j+1)+'</span>')+'</div>'+s.tracks.map(({t,m,solo},i)=>`<div class="line track" style="--c:${colors[t]}"><div class="row trackname"><button class="voice" onclick="choose(${i})"><b class="chip">${icon(symbols[t])}</b>${types[t]}</button><button class="ms end ${m?'muted':''}" title="Mute ${types[t]}" onclick="change(()=>s.tracks[${i}].m=!s.tracks[${i}].m)">M</button><button class="ms ${solo?'solo':''}" title="Solo ${types[t]}" onclick="change(()=>s.tracks[${i}].solo=!s.tracks[${i}].solo)">S</button></div>${groups(j=>`<button aria-label="${types[t]} step ${j+1}" aria-pressed="${!!part().bars[bar][i][j]}" data-step="${j}" class="step ${part().bars[bar][i][j]?'on':''}" onclick="edit(${i},${j})"></button>`)}</div>`).join('')
  $('voice').innerHTML=options(s.tracks.map(a=>types[a.t]))
- $('pads').innerHTML=s.tracks.map(({t},i)=>`<button class="pad" style="--c:${colors[t]}" onpointerdown="pad(${i})" onclick="if(event.detail===0)pad(${i})"><small>${'ASDFGHJK'[i]}</small>${icon(symbols[t])}${types[t]}</button>`).join('')
+ $('pads').innerHTML=s.tracks.map(({t},i)=>`<button class="pad" style="--c:${colors[t]}" onpointerdown="pad(${i})" onclick="if(event.detail===0)pad(${i})"><small>${'ASDFGHJK'[i]}</small>${icon(symbols[t])}${types[t]}<em>${Sounds.names[Sounds.id(s.tracks[i],s.genre)]}</em></button>`).join('')
  instrument();icons()
 }
 function choose(i){sel=i;instrument();hit(i)}
@@ -42,6 +43,7 @@ function wave(id,c,k){
  for(let x=0;x<w;x+=id==='scope'?6:4){let z=x/w,v=id==='scope'?(.15+.8*Math.sin(12*z)**4)*(.3+.7*Math.sin(x*8)**2):Math.exp(-z*2.7)*(.3+.7*Math.abs(Math.sin(x*k+.3)*Math.cos(z*14)))*Math.min(1,z*20);g.fillRect(x,h*(1-v)/2,2,Math.max(2,h*v))}
 }
 function instrument(){
+ $('instrumentSample').textContent=Sounds.names[Sounds.id(s.tracks[sel],s.genre)]
  const {t,k}=s.tracks[sel];$('voice').selectedIndex=sel;wave('wave',colors[t],.3+t*.04+k[0]*.001)
  let labels=[['Tune','Punch','Decay'],['Tone','Snap','Decay'],['Tone','Open','Decay'],['Tune','Drive','Release']][t]||['Tune','Level','Decay']
  $('knobs').innerHTML=labels.map((n,j)=>`<label><div tabindex="0" role="slider" aria-label="${n}" aria-valuenow="${k[j]}" class="knob" style="--c:${colors[t]};--v:${k[j]*2.8}deg"></div>${n}</label>`).join('')
@@ -58,10 +60,18 @@ function silencePlayback(){
   for(const src of voices)src.stop(ctx.currentTime)
   voices.clear()
 }
-function hit(i,time,notes=1){
+function hit(i,time,notes=1,preview=null){
  let a=audio(),start=time||a.currentTime,tr=s.tracks[i]
- if(i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
+ if(preview===null&&i>=0&&(!tr||tr.m||(!tr.solo&&s.tracks.some(x=>x.solo))))return
  let {t,k,v}=tr||{t:-1,k:[50,50,0],v:75},gain=a.createGain(),src,amp=volume*v/100*(.3+k[1]/100),tune=2**((k[0]-50)/80),dur=[.45,.18,.08,.32,.14,.27,.26,.6][t]||.035;dur*=.4+k[2]/70
+ if(tr){
+   const key=preview??Sounds.id(tr,s.genre)
+   const sampled=Sounds.play(a,key,start,t,notes,tune,amp,dur,gain)
+   if(sampled){
+     if(time!==undefined){voices.add(sampled);sampled.onended=()=>voices.delete(sampled)}
+     return
+   }
+ }
  if([1,2,4].includes(t)){
  let b=a.createBuffer(1,Math.ceil(a.sampleRate*dur),a.sampleRate),d=b.getChannelData(0);for(let j=0;j<d.length;j++)d[j]=Math.random()*2-1
  src=a.createBufferSource();src.buffer=b;let filter=a.createBiquadFilter();filter.type=t===2?'highpass':'bandpass';filter.frequency.value=(t===2?6400:1700)*tune;src.connect(filter);filter.connect(gain);amp*=t===2?.32:.68
@@ -111,6 +121,37 @@ function pad(i){if(!s.tracks[i])return;hit(i);let el=$('pads').children[i];el.cl
 const modal=$('modal')
 function show(title,body){modal.innerHTML='<div class="row"><h2>'+title+'</h2><button aria-label="Close" class="icon end" onclick="modal.close()">'+icon('x')+'</button></div>'+body;icons();modal.showModal()}
 function btn(label,action){return '<button class="light" onclick="'+action+'">'+label+'</button>'}
+function togglePads(){
+ const expanded=$('padRack').classList.toggle('expanded')
+ $('expandPads').setAttribute('aria-expanded',String(expanded))
+ $('expandPads').innerHTML=expanded?icon('shrink')+'Collapse':icon('expand')+'Expand'
+ icons()
+}
+function soundBrowser(index=sel){
+ const tr=s.tracks[index],current=Sounds.id(tr,s.genre)
+ const rows=Sounds.choices(tr.t).map(key=>{
+   const selected=current===key
+   return `<div class="sound-choice ${selected?'selected':''}">
+   <strong>${Sounds.names[key]}</strong>
+   <button class="light" aria-label="Preview ${Sounds.names[key]}" onclick="previewSample(${index},'${key}',this)">${icon('play')}Preview</button>
+   <button class="${selected?'light':'green'}" aria-label="Assign ${Sounds.names[key]}" onclick="assignSample(${index},'${key}')" ${selected?'disabled':''}>${selected?'In use':'Use'}</button></div>`
+ }).join('')
+ show('Pad sounds',`<label class="field">Instrument<select onchange="soundBrowser(this.selectedIndex)">${s.tracks.map(({t},i)=>'<option '+(i===index?'selected':'')+'>'+types[t]+'</option>').join('')}</select></label>
+ ${rows}<p class="sample-footer">${s.genre} default · ${Sounds.names[Sounds.defaultId(tr,s.genre)]} · <a href="samples/credits.txt" target="_blank" rel="noopener">Sample credits</a></p>`)
+}
+async function previewSample(index,key,button){
+ audio()
+ const buffer=await Sounds.load(key)
+ if(!modal.open||!button.isConnected)return
+ if(!buffer&&key!=='synth')button.textContent='Synth fallback'
+ hit(index,undefined,1,key)
+}
+function assignSample(i,key){
+ sel=i
+ change(()=>{s.tracks[i].sample=key})
+ modal.close()
+ toast(types[s.tracks[i].t]+' · '+Sounds.names[key])
+}
 function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads or A S D F. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
 function add(i){change(()=>{s.tracks.push(track(i));Object.values(s.patterns).forEach(p=>p.bars.forEach(b=>b.push(Array(16).fill(0))));sel=s.tracks.length-1});hit(sel);modal.close()}
@@ -163,15 +204,16 @@ function classicalPreset(){
 }
 function explore(){show('Explore',btn('Song templates','templates()')+'<h3>Classical · Beethoven</h3><p>Eight bars of melody and bass at 108 BPM. Replaces the current arrangement. Undo brings it back.</p><button class="green" onclick="classicalPreset()">'+icon('play')+'Play Ode to Joy</button><h3>Beats</h3><p>Try a groove in the current bar. Undo restores your previous pattern.</p>'+btn('Starter beat','randomize(true)')+'<h3>Generate a whole song</h3><p>Replaces all sections. Undo restores your song.</p>'+genres.map((n,i)=>btn(n,'resetType(genres['+i+'],true)')).join(''))}
 function codeView(){
- const songBars=Arrangement.flatten(s)
+ const songBars=Arrangement.flatten(s),files={}
  let lines=s.tracks.map(({t,m,solo},i)=>{
  if(m||(!solo&&s.tracks.some(a=>a.solo)))return ''
+ const sample=Sounds.exportId(s.tracks[i],s.genre,files)
  let pitch=t===3||t===6
- let p=songBars.map(b=>b[i].map(n=>!n?'~':pitch?36+n-1+(t===6?24:0):['bd','sd','hh','','cp','lt','','cb'][t]).join(' ')).join(' ')
- return (pitch?'note':'s')+'("'+p+'")'+(pitch?'.s("triangle")':'')
+ let p=songBars.map(b=>b[i].map(n=>!n?'~':pitch?36+n-1+(t===6?24:0):sample||['bd','sd','hh','','cp','lt','','cb'][t]).join(' ')).join(' ')
+ return (pitch?'note':'s')+'("'+p+'")'+(pitch?'.s("'+(sample||'triangle')+'")':'')
  }).filter(Boolean)
- let code='setcpm('+s.bpm+' / '+(4*songBars.length)+')\nstack(\n  '+lines.join(',\n  ')+'\n)'
- show('Strudel code','<p>Rhythm and pitch preview. Synth controls and mixer levels are local to this studio.</p><textarea readonly id="source">'+esc(code)+'</textarea>'+btn('Copy code','copyCode()')+btn('Export code','downloadCode()'))
+ let code=Sounds.prelude(files)+'setcpm('+s.bpm+' / '+(4*songBars.length)+')\nstack(\n  '+lines.join(',\n  ')+'\n)'
+ show('Strudel code','<p>Sample references load from the studio’s public sound library. Mixer levels and synth settings stay local.</p><textarea readonly id="source">'+esc(code)+'</textarea>'+btn('Copy code','copyCode()')+btn('Export code','downloadCode()'))
 }
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
@@ -235,9 +277,7 @@ function selectPart(i){
   const editor=$('editor')
   if(editor.getBoundingClientRect){
     const pinned=document.querySelector('.performance').offsetHeight
-    const tools=document.querySelector('.arrange-foot')
-    const anchor=window.innerHeight-pinned>tools.offsetHeight+180?tools:editor
-    const y=anchor.getBoundingClientRect().top-pinned-8
+    const y=editor.getBoundingClientRect().top-pinned-8
     window.scrollBy({top:y,behavior:'instant'})
   }
 }

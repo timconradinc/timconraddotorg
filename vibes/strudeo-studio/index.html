@@ -97,6 +97,58 @@ html{scroll-padding-top:318px}
 .segment{height:38px}
 html{scroll-padding-top:185px}
 }
+
+.pad-rack>.row{display:grid;grid-template-columns:auto auto;align-items:center;gap:4px}
+.pad-rack button.light{gap:4px;padding-inline:7px}
+.pad-rack h2{padding-left:4px}
+.pad-rack .pad em{display:none}
+#padRack.expanded{align-items:stretch;flex-direction:column;gap:8px}
+#padRack.expanded>.row{display:flex;flex-direction:row;justify-content:flex-start}
+#padRack.expanded h2{margin-right:auto}
+#padRack.expanded .pads{flex:none;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));grid-auto-flow:row;max-height:30vh;overflow:auto}
+#padRack.expanded .pad{height:clamp(90px,15vh,138px);gap:5px}
+#padRack.expanded .pad svg{display:block;width:26px;height:26px}
+#padRack.expanded .pad em{display:block;font:12px Mono;letter-spacing:-.4px}
+#padRack.expanded .pad small{display:block}
+#parts{padding-block:5px 8px;margin:9px 0}
+#parts .segment:not([aria-pressed=true]){background:var(--well)}
+#parts .segment{min-width:max-content;flex-basis:124px}
+.sound-choice{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px;border-radius:10px;margin:4px 0}
+.sound-choice.selected{background:var(--well)}
+.sound-choice strong{flex:1;font-size:15px}
+.sound-choice button{padding:0 10px}
+#instrumentSample{height:32px}
+.sample-footer{font-size:13px;color:var(--sub);margin:12px 0 0}
+.sample-footer a{color:inherit}
+#editor .top,.extras .panel>.row:first-child{flex-wrap:wrap}
+@media(max-width:900px){
+.performance .pad-rack{flex-direction:column;align-items:stretch;gap:6px}
+.pad-rack>.row{display:flex;flex-direction:row;justify-content:space-between}
+.pad-rack .pads{flex:none}
+#padRack.expanded .pads{grid-template-columns:repeat(3,minmax(0,1fr))}
+#padRack.expanded .pad{height:94px}
+#padRack.expanded .pad em{font:12px Instrument}
+#padRack.expanded .pad small{display:none}
+#padRack.expanded .pad svg{width:19px;height:19px}
+}
+@media(max-width:560px){
+.pad-rack .light span{display:block}
+.pad-rack .pads{grid-auto-columns:minmax(55px,1fr)}
+.top .tools{flex-wrap:wrap}
+.sound-choice{padding:5px 2px}
+.sound-choice button{padding:0 7px}
+.sound-choice strong{font-size:14px}
+#padRack.expanded .pad{height:85px}
+.line{grid-template-columns:130px repeat(4,132px);min-width:690px}
+.trackname .ms{width:23px}
+.trackname .voice{font-size:13px}
+.trackname .chip{width:25px}
+}
+@media(max-height:590px){
+#padRack.expanded .pads{grid-auto-flow:column;grid-auto-columns:minmax(112px,1fr);grid-template-columns:none}
+#padRack.expanded .pad{height:70px}
+#padRack.expanded .pad svg{display:none}
+}
 </style></head>
 <body><header><div class="wrap head row"><div class="brand"><b><i data-lucide="audio-lines"></i></b>Strudel Studio</div>
 <nav><button class="active" onclick="window.scrollTo(0,0)"><i data-lucide="panels-top-left"></i>Studio</button><button onclick="explore()"><i data-lucide="compass"></i>Explore</button><button onclick="codeView()"><i data-lucide="code-xml"></i>Code</button></nav>
@@ -106,17 +158,20 @@ html{scroll-padding-top:185px}
 <div class="time"><span class="mono" id="pos">01.01.01</span><small id="state">Bar · Beat · Step</small></div><div class="divider"></div>
 <div class="row tempo"><button class="tiny" onclick="tempo(-1)" aria-label="Slower"><i data-lucide="minus"></i></button><input type="number" aria-label="Tempo" id="bpm" min="45" max="220" onchange="tempo(0)"><small>BPM</small><button class="tiny" onclick="tempo(1)" aria-label="Faster"><i data-lucide="plus"></i></button></div>
 <div class="row"><button id="click" onclick="change(()=>s.click=!s.click)"></button><div class="beats"><i></i><i></i><i></i><i></i></div></div><canvas class="scope" id="scope" width="420" height="84"></canvas><label class="row volume"><i data-lucide="volume-2"></i><input type="range" value="72" aria-label="Master volume" oninput="volume=this.value/100"></label></div>
-<section class="panel pad-rack"><div class="row"><h2>Drum pads</h2><button class="light" aria-label="Recording options" onclick="recordOptions()"><i data-lucide="settings-2"></i><span>Recording</span></button></div><div class="pads" id="pads"></div></section>
+<section class="panel pad-rack" id="padRack"><div class="row"><h2>Drum pads</h2><button class="light" id="expandPads" aria-controls="pads" aria-expanded="false" onclick="togglePads()"><i data-lucide="expand"></i>Expand</button><button class="light" onclick="soundBrowser()"><i data-lucide="headphones"></i>Sounds</button><button class="light" aria-label="Recording options" onclick="recordOptions()"><i data-lucide="settings-2"></i><span>Recording</span></button></div><div class="pads" id="pads"></div></section>
 <section class="overview" aria-label="Song timeline">
 <button id="location" aria-label="Edit current section" onclick="selectPart(s.cursor)" title="Stop here and edit this bar"><span id="where" aria-live="polite"></span><span id="measure"></span><span id="jump"></span></button>
-<div id="parts" aria-label="Song order"></div>
+
 </section>
 </div>
+<section class="panel" id="editor"><div class="row top"><h2>Sequencer</h2><select id="section" aria-label="Song section"></select><div class="tools end"><button id="undo" class="icon sub" title="Undo" onclick="historyMove(0)"><i data-lucide="undo-2"></i></button><button id="redo" class="icon sub" title="Redo" onclick="historyMove(1)"><i data-lucide="redo-2"></i></button><button class="light" onclick="mixer()"><i data-lucide="sliders-vertical"></i><span class="hideSmall">Mixer</span></button><button class="light" title="Clear all bars (undoable)" onclick="clearAll()"><i data-lucide="eraser"></i>Clear</button><button class="green" onclick="randomize()" title="Randomize only this bar"><i data-lucide="dices"></i>Randomize bar</button></div></div>
+<div id="grid" class="grid"></div><div class="row foot"><button class="add" onclick="addTrack()"><i data-lucide="plus"></i>Add instrument</button><button class="end icon" onclick="go(-1)" title="Previous bar"><i data-lucide="chevron-left"></i></button><span id="bar" class="bar"></span><button class="icon" onclick="go(1)" title="Next bar"><i data-lucide="chevron-right"></i></button><button class="icon" title="Clear current bar only" aria-label="Clear current bar only" onclick="clearBar()"><i data-lucide="eraser"></i></button><button title="Duplicate bar" class="light" onclick="extend(true)"><i data-lucide="copy"></i><span class="hideSmall">Duplicate bar</span></button><button class="light" title="Add empty bar" onclick="extend(false)"><i data-lucide="plus"></i>Add bar</button></div></section>
 <section class="panel arrangement" aria-label="Song arrangement">
 <div class="row arrange-head"><h2>Arrangement</h2><small id="lengthInfo"></small>
 <button class="light end" onclick="templates()"><i data-lucide="layout-template"></i>Song templates</button>
 <button class="green" onclick="newSegment()"><i data-lucide="plus"></i>New segment</button></div>
 
+<div id="parts" aria-label="Song order"></div>
 <div class="row arrange-foot">
 <button class="light" onclick="insertPart('clone')" title="Add an independent copy of this segment"><i data-lucide="copy"></i>Clone</button>
 <button class="light" onclick="insertPart('link')" title="Repeat this segment with shared edits"><i data-lucide="link"></i>Link</button>
@@ -124,7 +179,5 @@ html{scroll-padding-top:185px}
 <small id="sharing"></small>
 <button class="light end" onclick="fromStart()" aria-label="Play song from start" title="Play song from start"><i data-lucide="list-start"></i>From start</button><label class="row">Play<select id="loopMode" onchange="loopPart=this.value==='Segment'"><option>Song</option><option>Segment</option></select></label>
 </div></section>
-<section class="panel" id="editor"><div class="row top"><h2>Sequencer</h2><select id="section" aria-label="Song section"></select><div class="tools end"><button id="undo" class="icon sub" title="Undo" onclick="historyMove(0)"><i data-lucide="undo-2"></i></button><button id="redo" class="icon sub" title="Redo" onclick="historyMove(1)"><i data-lucide="redo-2"></i></button><button class="light" onclick="mixer()"><i data-lucide="sliders-vertical"></i><span class="hideSmall">Mixer</span></button><button class="light" title="Clear all bars (undoable)" onclick="clearAll()"><i data-lucide="eraser"></i>Clear</button><button class="green" onclick="randomize()" title="Randomize only this bar"><i data-lucide="dices"></i>Randomize bar</button></div></div>
-<div id="grid" class="grid"></div><div class="row foot"><button class="add" onclick="addTrack()"><i data-lucide="plus"></i>Add instrument</button><button class="end icon" onclick="go(-1)" title="Previous bar"><i data-lucide="chevron-left"></i></button><span id="bar" class="bar"></span><button class="icon" onclick="go(1)" title="Next bar"><i data-lucide="chevron-right"></i></button><button class="icon" title="Clear current bar only" aria-label="Clear current bar only" onclick="clearBar()"><i data-lucide="eraser"></i></button><button title="Duplicate bar" class="light" onclick="extend(true)"><i data-lucide="copy"></i><span class="hideSmall">Duplicate bar</span></button><button class="light" title="Add empty bar" onclick="extend(false)"><i data-lucide="plus"></i>Add bar</button></div></section>
-<div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section></div></main>
-<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js"></script><script src="arrangement.js"></script><script src="studio.js"></script></body></html>
+<div class="extras"><section class="panel"><div class="row"><h2>Instrument</h2><button class="light" id="instrumentSample" onclick="soundBrowser(sel)"></button><select class="end" id="voice" aria-label="Selected instrument"></select></div><div class="row sound"><canvas class="wave" id="wave" width="440" height="200"></canvas><div class="knobs" id="knobs"></div></div></section></div></main>
+<dialog id="modal"></dialog><div id="toast" hidden></div><script src="icons.js"></script><script src="arrangement.js"></script><script src="sounds.js"></script><script src="studio.js"></script></body></html>
