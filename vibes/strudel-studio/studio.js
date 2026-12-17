@@ -15,9 +15,34 @@ try{
 function saveLayouts(){
  try{localStorage.studioPadLayouts=JSON.stringify(layouts);return true}catch{return false}
 }
-try{if(localStorage.studioV1)s=Arrangement.validate(JSON.parse(localStorage.studioV1))}catch{}
+const recoveryKeys=[]
+let autosaveBlocked=false
+try{
+  const raw=localStorage.studioV1
+  for(const key of Object.keys(localStorage)){
+    if(/^studioRecovery[0-9]+$/.test(key))recoveryKeys.push(key)
+  }
+  if(raw!==undefined){
+    try{s=Arrangement.validate(JSON.parse(raw))}
+    catch{
+      // Never replace the only copy, even if the storage quota is exhausted.
+      let key='studioRecovery'+Date.now()
+      while(localStorage[key]!==undefined)key+='0'
+      try{
+        localStorage[key]=raw
+        if(localStorage[key]!==raw)throw Error('Backup failed')
+        recoveryKeys.push(key)
+      }catch{
+        autosaveBlocked=true
+        recoveryKeys.push('studioV1')
+      }
+    }
+  }
+}catch{autosaveBlocked=true}
 function toast(msg){$('toast').textContent=msg;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,2300)}
-function save(){try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML=icon('cloud-check')+'Saved locally'}catch{$('saved').textContent='Save failed'}icons()}
+function save(){
+ if(autosaveBlocked){$('saved').textContent='Autosave off · Save a copy';return}
+ try{localStorage.studioV1=JSON.stringify(s);$('saved').innerHTML=icon('cloud-check')+'Saved locally'}catch{$('saved').textContent='Save failed'}icons()}
 function before(){undo.push(structuredClone({song:s,layouts}));if(undo.length>80)undo.shift();redo=[]}
 function change(f){before();f();draw();save();if(showingCode)renderCode()}
 function historyMove(forward){
@@ -108,7 +133,7 @@ function draw(){
 }
 function choose(i){sel=i;instrument();hit(i)}
 function edit(i,j){let row=part().bars[bar][i];sel=i;change(()=>row[j]=row[j]?0:1);if(row[j]&&!playing)hit(i)}
-function extend(copy){let current=bar;stopSong();bar=current;change(()=>{part().bars.splice(bar+1,0,copy?structuredClone(part().bars[bar]):empty(s.tracks.length));bar++})}
+function extend(copy){let current=bar;stopSong();bar=current;change(()=>{part().bars.splice(bar+1,0,copy?structuredClone(part().bars[bar]):empty(s.tracks.length));bar++;step=bar*16})}
 function clearAll(){
   stopSong()
   change(()=>Arrangement.single(s,'Intro',[empty(s.tracks.length)]))
@@ -198,6 +223,12 @@ function hit(i,time,notes=1,preview=null,voice=null,gap=90/s.bpm){
 }
 let last=-1
 function mark(n,index,repeat){
+ if(rec&&replacePending&&n===0){
+   part().bars=part().bars.map(()=>empty(s.tracks.length))
+   replacePending=false
+   draw()
+   if(showingCode)renderCode()
+ }
  heardPass=repeat
  if(s.cursor!==index){s.cursor=index;bar=0;draw()}
  last=n;document.querySelectorAll('.now').forEach(e=>e.classList.remove('now'));let j=n%16
@@ -206,7 +237,10 @@ function mark(n,index,repeat){
  const solo=s.tracks.some(tr=>tr.solo)
  part().bars[bar].forEach((row,i)=>{
    const tr=s.tracks[i]
-   if(row[j]&&!tr.m&&(!solo||tr.solo))flashPad(slotOf(tr))
+   if(row[j]&&!tr.m&&(!solo||tr.solo)){
+     flashPad(slotOf(tr))
+     flashKey(slotOf(tr),row[j])
+   }
  })
  document.querySelectorAll('[data-step="'+j+'"]').forEach(e=>e.classList.add('now'))
  $('pos').textContent=[bar+1,Math.floor(j/4)+1,j%4+1].map(n=>String(n).padStart(2,'0')).join('.')
@@ -229,18 +263,27 @@ function noteGap(index,repeat,n,i){
  }
  return limit*15/s.bpm
 }
+// Scheduling can cross the downbeat before the audio clock does.
+let recordingEnd=Infinity,replacePending=false
+function finishRecording(){
+ rec=false
+ replacePending=false
+ recordingEnd=Infinity
+ save()
+ $('record').classList.remove('armed')
+}
 function tick(){
  let a=ctx
  while(next<a.currentTime+.055){
  let n=step,stamp=epoch
  if(n>=Arrangement.pattern(s,playIndex).bars.length*16){
-   if(rec){rec=false;save();$('record').classList.remove('armed')}
+   if(rec&&recordingEnd===Infinity)recordingEnd=next
    else [playIndex,pass]=Arrangement.nextPosition(s,playIndex,pass,loopPart)
    n=step=0
  }
  const index=playIndex,repeat=pass
  if(n%4===0&&(n<0||s.click))hit(-1,next)
- if(n>=0)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{
+ if(n>=0&&!replacePending)Arrangement.pattern(s,index).bars[Math.floor(n/16)].forEach((r,i)=>{
    if(!r[n%16])return
    const t=padVoice(s.tracks[i]).t
    hit(i,next,r[n%16],null,null,t===3||t===6?noteGap(index,repeat,n,i):undefined)
@@ -248,8 +291,22 @@ function tick(){
  setTimeout(()=>{if(epoch===stamp&&playing)mark(n,index,repeat)},Math.max(0,(next-a.currentTime)*1000))
  next+=15/s.bpm;step++
  }
+ if(rec&&a.currentTime>=recordingEnd)finishRecording()
 }
-function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silencePlayback();if(rec){rec=false;save()}$('record').classList.remove('armed');$('state').textContent='Paused';draw();return}
+function toggle(){
+ if(playing){
+   playing=false
+   clearInterval(timer)
+   epoch++
+   silencePlayback()
+   if(rec){
+     if(last<0)step=0
+     finishRecording()
+   }
+   $('state').textContent='Paused'
+   draw()
+   return
+ }
  playIndex=s.cursor
  playing=true
  const context=audio(),stamp=epoch
@@ -267,7 +324,7 @@ function toggle(){if(playing){playing=false;clearInterval(timer);epoch++;silence
  Promise.race([pending,new Promise(resolve=>setTimeout(resolve,500))]).then(begin)
 }
 function stopSong(){if(playing)toggle();heardPass=0;pass=step=bar=0;last=-1;$('state').textContent='Bar · Beat · Step';$('pos').textContent='01.01.01';document.querySelectorAll('.lit,.now').forEach(e=>e.classList.remove('lit','now'));draw()}
-function arm(){if(rec){stopSong();return}stopSong();before();if(replace)part().bars=part().bars.map(()=>empty(s.tracks.length));rec=true;step=-16;$('record').classList.add('armed');toggle()}
+function arm(){if(rec){stopSong();return}stopSong();before();replacePending=replace;rec=true;step=-16;$('record').classList.add('armed');toggle()}
 // Each pad keeps its own lane, created on the first recorded hit.
 // Keep the composition lane stable while changing the sound played by a physical pad.
 const padKeys='1234QWERASDFZXCV'
@@ -334,12 +391,72 @@ function padBank(){
 }
 function drawPads(){
  const rack=$('pads')
- const markup=padBank().map(({tr,key},slot)=>{
+ const bank=padBank()
+ drawKeyboard(bank)
+ const markup=bank.map(({tr,key},slot)=>{
    Sounds.load(key)
    const label=key==='synth'?types[tr.t]:Sounds.names[key]
    return `<button class="pad" aria-label="Play ${label}" style="--c:${colors[tr.t]}" onpointerdown="if(event.button===0)pad(${slot},event.timeStamp)" onclick="if(event.detail===0)pad(${slot})"><small>${padKeys[slot]}</small>${icon(symbols[tr.t])}<b>${label}</b></button>`
  }).join('')
  if(markup!==rack.lastMarkup){rack.innerHTML=markup;rack.lastMarkup=markup}
+}
+function toggleKeyboard(){
+ const button=$('expandKeys')
+ const closed=$('pianoKeys').hidden=!$('pianoKeys').hidden
+ button.setAttribute('aria-expanded',String(!closed))
+ button.setAttribute('aria-label',closed?'Show keyboard':'Hide keyboard')
+ button.textContent=closed?'▼':'▲'
+}
+const keyNames=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B']
+function drawKeyboard(bank=padBank()){
+ const select=$('keyVoice'),keys=$('pianoKeys')
+ const choices=[]
+ for(const slot of [primary[6],primary[3],...range(16).filter(i=>i!==primary[6]&&i!==primary[3])]){
+   const {tr,base}=bank[slot]
+   if(tr.t!==6&&tr.t!==3)continue
+   // Saved lanes support 24 pitches for synth and 12 for all other families.
+   for(const offset of tr.t===6&&base.t===6?[0,12]:[0]){
+     const octave=(tr.t===3?2:4)+offset/12
+     choices.push({value:slot+':'+offset,octave,label:voiceName(tr)+' · C'+octave+' · Pad '+(slot+1)})
+   }
+ }
+ const choice=choices.find(c=>c.value===select.value)||choices[0]
+ const options=choices.map(c=>'<option value="'+c.value+'">'+esc(c.label)+'</option>').join('')
+ if(select.lastMarkup!==options){
+   select.innerHTML=options
+   select.lastMarkup=options
+ }
+ select.disabled=!choice
+ if(!choice){
+   keys.innerHTML=btn('Assign a keyboard sound','showPad(7,6)')
+   keys.octave=null
+   return
+ }
+ select.value=choice.value
+ if(keys.octave===choice.octave)return
+ keys.octave=choice.octave
+ let white=0
+ keys.innerHTML=keyNames.map((name,i)=>{
+   const sharp=name.includes('♯')
+   const position=sharp?'class="sharp" style="left:'+white*100/7+'%"':'class="natural"'
+   if(!sharp)white++
+   const label=name+choice.octave
+   return '<button '+position+' aria-label="Play '+label+'" onpointerdown="if(event.button===0)playKey('+(i+1)+',event.timeStamp)" onclick="if(event.detail===0)playKey('+(i+1)+')">'+(sharp?'':i?name:label)+'</button>'
+ }).join('')
+}
+function flashKey(slot,note){
+ const [selected,offset]=$('keyVoice').value.split(':').map(Number)
+ if(slot!==selected)return
+ const key=$('pianoKeys').children?.[note-offset-1]
+ if(key){
+   key.classList.add('hit')
+   clearTimeout(key.release)
+   key.release=setTimeout(()=>key.classList.remove('hit'),150)
+ }
+}
+function playKey(note,timeStamp){
+ const [slot,offset]=$('keyVoice').value.split(':').map(Number)
+ pad(slot,timeStamp,note+offset)
 }
 function appendTrack(tr){
  const i=s.tracks.push(tr)-1
@@ -355,24 +472,29 @@ function flashPad(slot){
  }
 }
 let touchFrame
-function pad(slot,timeStamp){
+function pad(slot,timeStamp,note=1){
  const at=rec?ctx.currentTime:0
  let {i,tr,key,base}=padBank()[slot]
  flashPad(slot)
- hit(i,undefined,1,key,tr)
+ flashKey(slot,note)
+ hit(i,undefined,note,key,tr)
  if(!rec||last<0)return
+ const length=part().bars.length*16
+ // The final step may have been queued before a delayed scheduler tick.
+ if(at>=recordingEnd||(step===length&&at>=next))return
  if(i<0){
    if(s.tracks.length>=16)return
    i=appendTrack(base)
  }
- const length=part().bars.length*16
  // Browsers dispatch one pointer event per finger in the same touch frame.
- let n=(step+Math.round((at-next)*s.bpm/15)+length)%length
+ // The nearest grid point at the end belongs to the next pass.
+ const snapped=step+Math.round((at-next)*s.bpm/15)
+ let n=recordingEnd!==Infinity?length-1:Math.max(0,Math.min(length-1,snapped))
  if(timeStamp!==undefined){
    if(touchFrame?.timeStamp===timeStamp&&touchFrame.epoch===epoch)n=touchFrame.n%length
    else touchFrame={timeStamp,epoch,n}
  }
- part().bars[Math.floor(n/16)][i][n%16]=1
+ part().bars[Math.floor(n/16)][i][n%16]=note
  draw()
  if(showingCode)renderCode()
 }
@@ -474,7 +596,7 @@ function assignSample(slot,key,t){
  modal.close()
  toast('Pad '+(slot+1)+' · '+voiceName(padVoice(base))+(saved?' · '+s.genre:' · Song only'))
 }
-function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads. New sounds get their own tracks. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
+function recordOptions(){show('Pad recording','<p>Four clicks count you in. Play one pass with the pads or keyboard. New sounds get their own tracks. Hits snap to the nearest step.</p><label><input type="checkbox" style="width:auto" '+(replace?'checked':'')+' onchange="replace=this.checked"> Replace the entire pattern instead of overdubbing</label>'+btn('Record pads','modal.close();arm()'))}
 function addTrack(){show('Add instrument',types.map((n,i)=>s.tracks.some(t=>t.t===i&&t.slot===undefined)?'':btn(icon(symbols[i])+n,'add('+i+')')).join('')||'All eight instruments are in use.')}
 function add(i){change(()=>{sel=appendTrack(padBank()[primary[i]].base)});hit(sel);modal.close()}
 function mixer(){show('Mixer',s.tracks.map(tr=>padVoice(tr)).map(({t,v},i)=>`<div class="row">${icon(symbols[t])}${trackName(s.tracks[i])}<input class="end" aria-label="${types[t]} volume" type="range" value="${v}" onchange="change(()=>s.tracks[${i}].v=+this.value);hit(${i})"></div>`).join('')+'<label>Master <input type="range" value="'+volume*100+'" oninput="volume=this.value/100;document.querySelector(\'.volume input\').value=this.value"></label>')}
@@ -694,7 +816,12 @@ function exportCode(){
 async function copyCode(){$('source').select();try{await navigator.clipboard.writeText($('source').value)}catch{if(!document.execCommand('copy'))return}modal.close();toast('Code copied')}
 function download(data,ext){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=s.name+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function downloadCode(){download($('source').value,'.strudel')}
-function files(){show('Song files',btn('Rename song','renameSong()')+btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">Your current song saves automatically on this device. Save a copy before switching songs.</p>')}
+function files(){
+ const recovery=recoveryKeys.length?'<p>Studio could not read a previous save. Download the original data for recovery.</p>'+
+   recoveryKeys.map((key,i)=>btn('Download recovery copy '+(i+1),'download(localStorage.'+key+',&quot;-recovery-'+(i+1)+'.json&quot;)')).join(''):''
+ const status=autosaveBlocked?'Autosave is off. Use Save a copy to keep your work.':'Your current song saves automatically on this device. Save a copy before switching songs.'
+ show('Song files',btn('Rename song','renameSong()')+btn('Save a copy','download(JSON.stringify(s),&quot;.json&quot;)')+btn('New song','templates()')+'<label>Import a saved song<input type="file" accept=".json" onchange="readSong(this.files[0])"></label><p class="sub">'+status+'</p>'+recovery)
+}
 async function readSong(file){try{
  const o=Arrangement.validate(JSON.parse(await file.text()))
  stopSong();change(()=>s=o);modal.close()
@@ -702,6 +829,7 @@ async function readSong(file){try{
 document.onkeydown=e=>{if(modal.open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.repeat)return
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();historyMove(e.shiftKey);return}
  if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.code==='Space'&&e.target.closest?.('#keyboard'))return
  if(e.code==='Space'){e.preventDefault();toggle()}else if(!showingCode&&e.key.length===1){let i=padKeys.indexOf(e.key.toUpperCase());if(i>=0)pad(i)}
 }
 
@@ -1011,3 +1139,5 @@ if(typeof ResizeObserver!=='undefined'){
  layout.observe($('nowPlaying'))
 }
 draw();save()
+if(autosaveBlocked)files()
+else if(recoveryKeys.length)toast('Previous save available for recovery in Song files')

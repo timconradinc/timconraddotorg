@@ -493,3 +493,26 @@ select option{background:#15252d;color:var(--ink)}
  #timeline{padding-block:3px}
  #timeline button{height:34px}
 }
+
+/* Keep the full octave within reach, including on narrow touch screens. */
+#studio:is(.coding,.arranging) #keyboard{display:none}
+#keyboard{display:grid;grid-template-columns:minmax(210px,27%) 1fr;align-items:center;gap:18px;padding:12px 16px;background:linear-gradient(110deg,#32190f,#160e0b 46%,#291710);border-radius:12px}
+.key-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#expandKeys{width:38px;min-height:36px;padding:0;font:14px Arial,sans-serif}
+#keyVoice{width:100%;min-width:0;text-overflow:ellipsis}
+#pianoKeys{position:relative;isolation:isolate}
+#pianoKeys:not([hidden]){display:flex;gap:2px;background:#110d0b;border-radius:5px;box-shadow:0 0 0 3px #100b09}
+#pianoKeys button:is(.natural,.sharp){display:flex;align-items:flex-end;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;padding:0 0 10px;min-width:0;border:0;border-radius:2px 2px 6px 6px;font:600 13px var(--mono,monospace);cursor:pointer}
+#pianoKeys .natural{flex:1;height:116px;background:linear-gradient(#bcab93,#fff9eb 18%,#ffedcf);color:#6c4229;box-shadow:inset 0 -5px #c29f76}
+#pianoKeys .sharp{position:absolute;top:0;z-index:1;transform:translateX(-50%);width:8.6%;height:61%;background:linear-gradient(#0b0c10,#25252a 82%,#434144);box-shadow:inset 0 -6px #090909,0 3px 4px #1e0e0966}
+#pianoKeys button:is(.hit,:active){background:linear-gradient(#ffb144,#ffe993);box-shadow:inset 0 -3px #c27628,0 0 12px #ffb74680;color:#32190f}
+#pianoKeys button:focus-visible{outline:3px solid #00b6bf;outline-offset:-4px}
+#keyboard:has(#pianoKeys[hidden]){display:block;padding-block:7px}
+#keyboard:has(#pianoKeys[hidden]) #keyVoice{width:auto;flex:1;max-width:280px}
+@media(max-width:760px){
+ #keyboard{grid-template-columns:minmax(0,1fr);padding:9px;gap:10px}
+ #keyboard h2{font-size:17px}
+ #keyVoice{flex:1;width:auto;font-size:13px}
+ .key-controls{gap:5px}
+ #pianoKeys .natural{height:100px}
+}
