@@ -217,6 +217,7 @@ a:focus-visible {
 }
 
 #apps { --glow: #00ffff; }
+#tools { --glow: #ffcf55; }
 #games { --glow: #ff35ef; }
 
 .projects h2::before, .projects h2::after {
