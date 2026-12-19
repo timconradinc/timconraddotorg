@@ -234,3 +234,5 @@ a:focus-visible {
   width: min(100%, 11em);
   padding-inline: 1em;
 }
+
+#tools + .play b { display: flex; align-items: center; justify-content: center; gap: .3em; }
